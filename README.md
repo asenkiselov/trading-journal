@@ -32,6 +32,17 @@ everywhere. Five wrong passwords in a row lock the account for five minutes.
 Browsers share cookies between all ports of one address, so any other web server running on
 `127.0.0.1` receives this app's session cookie when you visit it. Run only servers you trust there.
 
+## Using the journal
+- **Trades**: every trade, newest first. Filter by status, ticker, entry date, direction or setup.
+- **One trade**: results, each entry and add with its stops, and all executions. Choose a setup or
+  "no plan", write notes, and record or move stops. A trade shows "Needs review" until it has a setup
+  (or "no plan") and a stop for every entry; until then it counts in no R figure.
+- **Setups**: your own list. Retire a setup you no longer trade; past trades keep it.
+
+"Correct original" fixes a stop that was typed wrongly. To record that you moved a stop, use "Move
+stop". Dates and times are US Eastern. Typing, correcting and voiding executions, and the sync status,
+are not on screen yet.
+
 ## Interactive Brokers sync
 You need an activity Flex query (trades at execution level, open positions, cash transactions, borrow fee
 details, net asset value, conversion rates; one statement per day) and a Flex Web Service token. Both only

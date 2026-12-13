@@ -1,0 +1,22 @@
+import { expect, test } from 'vitest';
+import { parseRoute, tradeHref, tradesHref } from './routes';
+
+test('addresses for the list, one trade and the setups', () => {
+  expect(parseRoute('')).toEqual({ page: 'trades', filters: {} });
+  expect(parseRoute('#/nonsense')).toEqual({ page: 'trades', filters: {} });
+  expect(parseRoute('#/setups')).toEqual({ page: 'setups' });
+  expect(parseRoute(tradeHref('abc'))).toEqual({ page: 'trade', id: 'abc' });
+});
+
+test('filters are kept in the address, unknown ones dropped', () => {
+  const href = tradesHref({ status: 'needs-review', symbol: 'AAA', from: '2024-03-01' });
+  expect(parseRoute(href)).toEqual({
+    page: 'trades',
+    filters: { status: 'needs-review', symbol: 'AAA', from: '2024-03-01' },
+  });
+  expect(parseRoute('#/trades?evil=1&direction=short')).toEqual({
+    page: 'trades',
+    filters: { direction: 'short' },
+  });
+  expect(tradesHref({ symbol: '' })).toBe('#/trades');
+});

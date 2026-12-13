@@ -17,3 +17,40 @@ export async function api(path: string, method = 'GET', body?: unknown) {
   if (response.status === 401 && !signingIn) onSignedOut();
   return response;
 }
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+async function problem(response: Response) {
+  const detail = await response
+    .json()
+    .then((body) => body?.detail)
+    .catch(() => undefined);
+  // the server's own sentences are shown; lists of field errors are not
+  const said = typeof detail === 'string' ? detail : detail?.message;
+  if ((response.status === 409 || response.status === 422) && typeof said === 'string') return said;
+  if (response.status === 422) return 'Check the values.';
+  if (response.status === 404) return 'Not found.';
+  return 'Something went wrong on the server. Try again.';
+}
+
+/** The answer as data; anything else is thrown with a message fit to show. */
+export async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await api(path, method, body);
+  } catch {
+    throw new ApiError('The server cannot be reached.', 0);
+  }
+  if (!response.ok) throw new ApiError(await problem(response), response.status);
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+export const messageOf = (error: unknown) =>
+  error instanceof ApiError ? error.message : 'Something went wrong. Try again.';

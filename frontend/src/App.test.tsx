@@ -10,6 +10,7 @@ beforeEach(() => {
   systemDark = false;
   localStorage.clear();
   document.documentElement.className = '';
+  location.hash = '';
   vi.stubGlobal('matchMedia', () => ({
     matches: systemDark,
     addEventListener: () => {},
@@ -44,7 +45,8 @@ function server(replies: Record<string, Reply>) {
 
 const signedOut: Reply = [200, { username: null }];
 const signedIn: Reply = [200, { username: 'ann' }];
-const healthy: Reply = [200, { app: 'ok', database: 'ok' }];
+const trades: Reply = [200, { items: [], notScored: [] }];
+const lists = { 'GET /api/trades': trades, 'GET /api/setups': [200, { items: [] }] as Reply };
 const input = (id: string) => screen.getByTestId(id) as HTMLInputElement;
 
 async function submit(password = 'made-up-password-1') {
@@ -61,26 +63,26 @@ test('shows only a loading line until the session is known', () => {
   show();
   expect(screen.getByTestId('session-loading')).toBeTruthy();
   expect(screen.queryByTestId('signin-submit')).toBeNull();
-  expect(screen.queryByTestId('health-status')).toBeNull();
+  expect(screen.queryByTestId('nav-trades')).toBeNull();
 });
 
 test('signed out shows the form and no data', async () => {
   const fetch = server({ 'GET /api/sessions/current': signedOut });
   show();
   expect(await screen.findByTestId('signin-submit')).toBeTruthy();
-  expect(screen.queryByTestId('health-status')).toBeNull();
+  expect(screen.queryByTestId('nav-trades')).toBeNull();
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
-test('signing in shows the status page', async () => {
+test('signing in shows the trades', async () => {
   const fetch = server({
     'GET /api/sessions/current': signedOut,
     'POST /api/sessions': signedIn,
-    'GET /api/health': healthy,
+    ...lists,
   });
   show();
   await submit();
-  expect((await screen.findByTestId('health-status')).textContent).toContain('Database: ok');
+  expect(await screen.findByTestId('trade-list-empty')).toBeTruthy();
   const post = fetch.mock.calls.find(([, init]) => init?.method === 'POST');
   expect(JSON.parse(post![1]!.body as string)).toEqual({
     username: 'ann',
@@ -139,28 +141,29 @@ test('says when the server cannot be reached', async () => {
 test('signing out returns to the form', async () => {
   server({
     'GET /api/sessions/current': signedIn,
-    'GET /api/health': healthy,
+    ...lists,
     'DELETE /api/sessions/current': [204],
   });
   show();
   fireEvent.click(await screen.findByTestId('account-signout'));
   expect(await screen.findByTestId('signin-submit')).toBeTruthy();
-  expect(screen.queryByTestId('health-status')).toBeNull();
+  expect(screen.queryByTestId('nav-trades')).toBeNull();
 });
 
 test('a 401 from any request returns to the form', async () => {
-  server({ 'GET /api/sessions/current': signedIn, 'GET /api/health': [401, {}] });
+  server({ 'GET /api/sessions/current': signedIn, 'GET /api/trades': [401, {}] });
   show();
   expect(await screen.findByTestId('signin-submit')).toBeTruthy();
 });
 
-test('says when the database is down', async () => {
-  server({
-    'GET /api/sessions/current': signedIn,
-    'GET /api/health': [503, { app: 'ok', database: 'unavailable' }],
-  });
+test('the address picks the screen', async () => {
+  server({ 'GET /api/sessions/current': signedIn, ...lists });
+  location.hash = '#/setups';
   show();
-  expect((await screen.findByTestId('health-status')).textContent).toContain('unavailable');
+  expect(await screen.findByTestId('setup-list-empty')).toBeTruthy();
+  expect(screen.getByTestId('nav-setups').getAttribute('aria-current')).toBe('page');
+  location.hash = '#/trades';
+  expect(await screen.findByTestId('trade-list-empty')).toBeTruthy();
 });
 
 test('follows the system theme by default', () => {
@@ -184,7 +187,7 @@ test('a manual theme choice wins and is remembered', () => {
 test('a refused sign-out stays signed in and says so', async () => {
   server({
     'GET /api/sessions/current': signedIn,
-    'GET /api/health': healthy,
+    ...lists,
     'DELETE /api/sessions/current': [500, {}],
   });
   show();
@@ -209,12 +212,12 @@ test('an earlier error is gone after signing in', async () => {
     'fetch',
     vi.fn(async (path: string) => {
       if (calls++ === 0) throw new TypeError('offline');
-      return answer(path === '/api/health' ? healthy : signedIn);
+      return answer(path.startsWith('/api/trades') ? trades : signedIn);
     }),
   );
   show();
   await screen.findByTestId('signin-error');
   await submit();
-  await screen.findByTestId('health-status');
+  await screen.findByTestId('nav-trades');
   expect(screen.queryByTestId('account-error')).toBeNull();
 });

@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 const username = process.env.E2E_USERNAME;
 const password = process.env.E2E_PASSWORD;
 
-test('sign in, see the status page and sign out', async ({ page, baseURL }) => {
+test('sign in, see the journal and sign out', async ({ page, baseURL }) => {
   expect(username && password, 'set E2E_USERNAME and E2E_PASSWORD').toBeTruthy();
   const errors: string[] = [];
   const outside: string[] = [];
@@ -25,15 +25,15 @@ test('sign in, see the status page and sign out', async ({ page, baseURL }) => {
 
   await page.goto('/');
   await expect(page.getByTestId('signin-submit')).toBeVisible();
-  await expect(page.getByTestId('health-status')).toHaveCount(0);
+  await expect(page.getByTestId('nav-trades')).toHaveCount(0);
 
   await signIn('not-the-password');
   await expect(page.getByTestId('signin-error')).toBeVisible();
 
   await signIn(password!);
-  await expect(page.getByTestId('health-status')).toContainText('Database: ok');
+  await expect(page.getByTestId('trade-filter-form')).toBeVisible();
   await page.reload();
-  await expect(page.getByTestId('health-status')).toBeVisible();
+  await expect(page.getByTestId('trade-filter-form')).toBeVisible();
   await page.getByTestId('theme-select').selectOption('dark');
   await expect(page.locator('html')).toHaveClass(/dark/);
 
@@ -41,7 +41,7 @@ test('sign in, see the status page and sign out', async ({ page, baseURL }) => {
   await expect(page.getByTestId('signin-submit')).toBeVisible();
   await page.reload();
   await expect(page.getByTestId('signin-submit')).toBeVisible();
-  await expect(page.getByTestId('health-status')).toHaveCount(0);
+  await expect(page.getByTestId('nav-trades')).toHaveCount(0);
 
   expect(errors).toEqual([]);
   expect(outside).toEqual([]);

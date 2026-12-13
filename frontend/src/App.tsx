@@ -1,38 +1,41 @@
 import { useEffect, useState } from 'react';
 import { api, whenSignedOut } from './api';
+import { clearDrafts } from './trades/drafts';
+import { useRoute } from './routes';
+import { SetupList } from './setups/SetupList';
 import { SignIn } from './SignIn';
+import { TradeDetail } from './trades/TradeDetail';
+import { TradeList } from './trades/TradeList';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { type Theme, useTheme } from './theme';
 
-interface Health {
-  app: string;
-  database: string;
-}
+const PAGES = [
+  { page: 'trades', href: '#/trades', label: 'Trades' },
+  { page: 'setups', href: '#/setups', label: 'Setups' },
+] as const;
 
-function HealthStatus() {
-  const [health, setHealth] = useState<Health | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api('/api/health')
-      .then((response) => response.json())
-      .then(setHealth)
-      .catch(() => setError('The server cannot be reached.'));
-  }, []);
-
-  if (error)
-    return (
-      <p role="alert" data-testid="health-error" className="text-destructive">
-        {error}
-      </p>
-    );
-  if (!health) return <p data-testid="health-loading">Checking…</p>;
+function Journal() {
+  const route = useRoute();
+  const current = route.page === 'setups' ? 'setups' : 'trades';
   return (
-    <ul data-testid="health-status">
-      <li>App: {health.app}</li>
-      <li>Database: {health.database}</li>
-    </ul>
+    <>
+      <nav aria-label="Main" className="mb-4 flex gap-4">
+        {PAGES.map((item) => (
+          <a
+            key={item.page}
+            href={item.href}
+            data-testid={`nav-${item.page}`}
+            aria-current={current === item.page ? 'page' : undefined}
+            className="underline-offset-4 aria-[current=page]:font-semibold aria-[current=page]:underline"
+          >
+            {item.label}
+          </a>
+        ))}
+      </nav>
+      {route.page === 'trades' && <TradeList filters={route.filters} />}
+      {route.page === 'trade' && <TradeDetail key={route.id} id={route.id} />}
+      {route.page === 'setups' && <SetupList />}
+    </>
   );
 }
 
@@ -61,6 +64,7 @@ export default function App() {
     try {
       const response = await api('/api/sessions/current', 'DELETE');
       if (!response.ok) throw new Error('refused');
+      clearDrafts();
       setError(null);
       setUsername(null);
     } catch {
@@ -69,7 +73,7 @@ export default function App() {
   }
 
   return (
-    <main className="mx-auto max-w-2xl p-6">
+    <main className="mx-auto max-w-6xl p-4 sm:p-6">
       <header className="mb-6 flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">Trading Journal</h1>
         <div className="flex items-center gap-4">
@@ -102,9 +106,7 @@ export default function App() {
               {error}
             </p>
           )}
-          <Card>
-            <HealthStatus />
-          </Card>
+          <Journal />
         </>
       )}
     </main>

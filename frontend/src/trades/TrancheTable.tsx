@@ -1,0 +1,158 @@
+import { useRef, useState } from 'react';
+import { ApiError, messageOf, request } from '@/api';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { shown, trancheName } from '@/format';
+import type { TradeDetail, Tranche } from '@/types';
+import { CorrectionDialog } from './CorrectionDialog';
+import { StopDialog, type StopValues } from './StopDialog';
+import { StopHistory } from './StopHistory';
+
+type Asking = { kind: 'stop' | 'correct'; tranche: Tranche; name: string } | { kind: 'all' } | null;
+
+const path = (tranche: Tranche, what: string) => `/api/tranches/${tranche.id}/${what}`;
+
+/** Each entry and add with its figures and stops (the plan calls these tranches). */
+export function TrancheTable({
+  trade,
+  stale,
+  reload,
+}: {
+  trade: TradeDetail;
+  /** the page could not be refreshed, so what it shows may be out of date */
+  stale: boolean;
+  reload: () => Promise<boolean>;
+}) {
+  const [asking, setAsking] = useState<Asking>(null);
+  const editable = trade.status !== 'voided';
+  // entries already saved in the open "all" dialog, so a retry does not record them twice
+  const saved = useRef(new Map<string, string>()); // tranche id -> its name
+  const stillOpen = trade.tranches
+    .map((tranche, index) => ({ tranche, name: trancheName(index) }))
+    .filter(({ tranche }) => tranche.id && tranche.openQuantity !== '0');
+
+  async function setStop(tranche: Tranche, values: StopValues) {
+    await request(path(tranche, 'stops'), 'POST', values);
+    await reload();
+  }
+
+  async function setAll(values: StopValues) {
+    const failed: string[] = [];
+    for (const { tranche, name } of stillOpen) {
+      // a saved stop stays; changing it is a move of its own, never a side effect of a retry
+      if (saved.current.has(tranche.id!)) continue;
+      try {
+        await request(path(tranche, 'stops'), 'POST', values);
+        saved.current.set(tranche.id!, name);
+      } catch (problem) {
+        failed.push(`${name}: ${messageOf(problem)}`);
+      }
+    }
+    await reload();
+    if (!failed.length) return;
+    const done = [...saved.current.values()];
+    const already = done.length
+      ? ` Saved for ${done.join(', ')}; trying again applies only to the rest.`
+      : '';
+    throw new ApiError(`Not saved for ${failed.join(' ')}${already}`, 422);
+  }
+
+  return (
+    <div className="space-y-3">
+      {editable && stillOpen.length > 1 && (
+        <Button
+          data-testid="trade-stop-all"
+          disabled={stale}
+          onClick={() => {
+            saved.current.clear();
+            setAsking({ kind: 'all' });
+          }}
+        >
+          One stop for all open entries
+        </Button>
+      )}
+      {trade.tranches.map((tranche, index) => {
+        const name = trancheName(index);
+        return (
+          <Card key={tranche.key} data-testid="tranche-card" className="p-4">
+            <h3 className="font-semibold">{name}</h3>
+            <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 text-sm md:grid-cols-4">
+              {[
+                ['Shares', tranche.quantity],
+                ['Still open', tranche.openQuantity],
+                ['Average entry', tranche.avgEntry],
+                ['Net', tranche.net],
+                ['Original stop', shown(tranche.originalStop)],
+                ['Current stop', shown(tranche.currentStop)],
+                ['Initial risk', shown(tranche.risk)],
+                ['R', shown(tranche.r)],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {tranche.estimated && (
+              <p className="text-sm">The stop is estimated, so it counts in no R figure.</p>
+            )}
+            <StopHistory stops={tranche.stops} />
+            {editable && tranche.id && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {/* one button for both, so focus returns to it after the first stop */}
+                <Button
+                  data-testid={
+                    tranche.originalStop === null ? 'tranche-stop-set' : 'tranche-stop-move'
+                  }
+                  disabled={stale}
+                  aria-label={`${tranche.originalStop === null ? 'Set' : 'Move'} stop for ${name}`}
+                  onClick={() => setAsking({ kind: 'stop', tranche, name })}
+                >
+                  {tranche.originalStop === null ? 'Set stop' : 'Move stop'}
+                </Button>
+                {tranche.originalStop !== null && (
+                  <Button
+                    data-testid="tranche-stop-correct"
+                    disabled={stale}
+                    aria-label={`Correct original stop for ${name}`}
+                    onClick={() => setAsking({ kind: 'correct', tranche, name })}
+                  >
+                    Correct original
+                  </Button>
+                )}
+              </div>
+            )}
+          </Card>
+        );
+      })}
+
+      {asking?.kind === 'stop' && (
+        <StopDialog
+          open
+          title={`${asking.tranche.originalStop === null ? 'Set' : 'Move'} stop: ${asking.name}`}
+          onClose={() => setAsking(null)}
+          onSubmit={(values) => setStop(asking.tranche, values)}
+        />
+      )}
+      {asking?.kind === 'all' && (
+        <StopDialog
+          open
+          title="One stop for all open entries"
+          onClose={() => setAsking(null)}
+          onSubmit={setAll}
+        />
+      )}
+      {asking?.kind === 'correct' && (
+        <CorrectionDialog
+          open
+          title={`Correct original stop: ${asking.name}`}
+          onClose={() => setAsking(null)}
+          onSubmit={async (values) => {
+            await request(path(asking.tranche, 'stop-corrections'), 'POST', values);
+            await reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}
