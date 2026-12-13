@@ -32,6 +32,7 @@ flake8-bugbear.extend-immutable-calls = ["fastapi.Depends"]
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
+    "hypothesis>=6.173.2",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]

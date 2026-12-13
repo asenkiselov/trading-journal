@@ -1,0 +1,199 @@
+"""Puts stored records and worked-out figures together for the API."""
+
+from dataclasses import replace
+from decimal import ROUND_HALF_UP, Decimal, localcontext
+
+from app.journal import results, store
+from app.journal.grouping import group, trade_date
+from app.journal.models import BorrowFeeRow, FillRecord, Setup, TradeRow, TrancheRow
+
+
+def number(value, places=8):
+    """Plain text without trailing zeros."""
+    if value is None:
+        return None
+    text = _rounded(value, Decimal(1).scaleb(-places))
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def money(value):
+    return None if value is None else _rounded(value, results.CENT)
+
+
+def _rounded(value, step):
+    # a tiny risk can make R very large; give rounding room for it
+    with localcontext(prec=60):
+        return format(value.quantize(step, ROUND_HALF_UP), "f")
+
+
+class Journal:
+    """One owner's trades, worked out once per request."""
+
+    def __init__(self, db, owner_id):
+        self.db, self.owner_id = db, owner_id
+        self.records = {r.id: r for r in db.scalars(store.owned(FillRecord, owner_id))}
+        self.adjustments = store.adjustments_by_fill(db, owner_id)
+        self.fills = {
+            i: store.as_fill(r, self.adjustments.get(i, ())) for i, r in self.records.items()
+        }
+        self.trades, self.not_scored = group(list(self.fills.values()))
+        self.by_opening = {
+            (t.opening_fill_id, t.opening_part): i for i, t in enumerate(self.trades)
+        }
+        fees = [
+            results.BorrowFee(r.broker, r.account, r.symbol, r.fee_date, r.amount)
+            for r in db.scalars(store.owned(BorrowFeeRow, owner_id))
+        ]
+        self.borrow, _ = results.assign_borrow_fees(self.trades, fees)
+        self.stops = store.stop_history(db, owner_id)
+        self.tranches = {}  # trade id -> its tranche rows
+        for row in db.scalars(store.owned(TrancheRow, owner_id)):
+            self.tranches.setdefault(row.trade_id, []).append(row)
+        self.setups = {s.id: s for s in db.scalars(store.owned(Setup, owner_id))}
+
+    def rows(self):
+        return list(self.db.scalars(store.owned(TradeRow, self.owner_id)))
+
+    def grouped(self, row):
+        """The trade as worked out from its fills; a voided one from the fills it held."""
+        if row.voided_at is None:
+            index = self.by_opening[row.opening_fill_id, row.opening_part]
+            return self.trades[index], index
+        kept = [
+            replace(self.fills[i], voided=False)
+            for i, r in self.records.items()
+            if r.void_trade_id == row.id
+        ]
+        return group(kept)[0][0], None
+
+    def evaluate(self, row):
+        """(trade, result, stop events by tranche key, tranche row id by tranche key)"""
+        trade, index = self.grouped(row)
+        rows, events, ids = self.tranches.get(row.id, []), {}, {}
+        for tranche in trade.tranches:
+            entries = {str(e.fill_id) for e in tranche.entries}
+            found = max(rows, key=lambda r: len(entries & set(r.fill_ids)), default=None)
+            if found and entries & set(found.fill_ids):
+                ids[tranche.key] = found.id
+            events[tranche.key] = self.stops.get(ids.get(tranche.key), [])
+        result = results.evaluate(
+            trade,
+            {key: [store.as_stop(e) for e in found] for key, found in events.items()},
+            has_setup=bool(row.setup_id and row.setup_confirmed),
+            no_plan=row.no_plan,
+            conflict=bool(row.conflict),
+            borrow={t.key: self.borrow.get((index, t.key), Decimal(0)) for t in trade.tranches},
+        )
+        return trade, result, events, ids
+
+    def summary(self, row, trade, result):
+        setup = self.setups.get(row.setup_id)
+        status = "voided" if row.voided_at else "open" if trade.is_open else "closed"
+        closed = trade.closed_at
+        return {
+            "id": str(row.id),
+            "broker": row.broker,
+            "account": row.account,
+            "symbol": row.symbol,
+            "direction": row.direction,
+            "status": status,
+            "needsReview": result.needs_review and not row.voided_at,
+            "setup": setup
+            and {
+                "id": str(setup.id),
+                "name": setup.name,
+                "author": row.setup_author,
+                "confirmed": row.setup_confirmed,
+            },
+            "noPlan": row.no_plan,
+            "entryDate": trade_date(trade.opened_at).isoformat(),
+            "exitDate": closed and trade_date(closed).isoformat(),
+            "holdDays": result.hold_days,
+            "quantity": number(result.quantity),
+            "openQuantity": number(result.open_quantity),
+            "avgEntry": number(result.avg_entry),
+            "avgExit": number(result.avg_exit),
+            "gross": money(result.gross),
+            "fees": money(result.fees),
+            "net": money(result.net_cents),
+            "risk": money(result.risk),
+            "r": None if row.voided_at else number(result.r, 4),
+            "pnlPercent": number(result.pnl_percent, 4),
+            "result": result.result,
+            "error": result.error,
+            "conflict": row.conflict,
+            "voidReason": row.void_reason,
+        }
+
+    def detail(self, row):
+        trade, result, events, ids = self.evaluate(row)
+        tranches = [
+            {
+                "id": str(ids[p.key]) if p.key in ids else None,
+                "key": p.key,
+                "quantity": number(p.quantity),
+                "openQuantity": number(p.open_quantity),
+                "avgEntry": number(p.avg_entry),
+                "gross": money(p.gross),
+                "fees": money(p.fees),
+                "net": money(p.net_cents),
+                "risk": money(p.risk),
+                "r": None if row.voided_at else number(p.r, 4),
+                "originalStop": number(p.original_stop),
+                "currentStop": number(p.current_stop),
+                "stopConfirmed": p.stop_confirmed,
+                "estimated": p.estimated,
+                "stops": [stop_view(e) for e in events[p.key]],
+            }
+            for p in result.tranches
+        ]
+        fill_ids = list(dict.fromkeys(trade.fill_ids))
+        return self.summary(row, trade, result) | {
+            "notes": row.notes,
+            "tranches": tranches,
+            "fills": [self.fill_view(i) for i in fill_ids],
+        }
+
+    def fill_view(self, fill_id):
+        record, fill = self.records[fill_id], self.fills[fill_id]
+        return {
+            "id": str(record.id),
+            "symbol": record.symbol,
+            "instrumentType": record.instrument_type,
+            "side": record.side,
+            "quantity": number(fill.quantity),
+            "price": number(fill.price),
+            "commission": number(fill.commission),
+            "executedAt": fill.executed_at.isoformat(),
+            "source": record.source,
+            "original": {
+                "quantity": number(record.quantity),
+                "price": number(record.price),
+                "commission": number(record.commission),
+                "executedAt": record.executed_at.isoformat(),
+            },
+            "adjustments": [
+                {
+                    "quantity": number(a.quantity),
+                    "price": number(a.price),
+                    "commission": number(a.commission),
+                    "executedAt": a.executed_at and a.executed_at.isoformat(),
+                    "reason": a.reason,
+                    "createdAt": a.created_at.isoformat(),
+                }
+                for a in self.adjustments.get(fill_id, [])
+            ],
+        }
+
+
+def stop_view(event):
+    return {
+        "id": str(event.id),
+        "kind": event.kind,
+        "price": number(event.price),
+        "effectiveAt": event.effective_at.isoformat(),
+        "author": event.author,
+        "confirmed": event.confirmed,
+        "estimated": event.estimated,
+        "reason": event.reason,
+    }

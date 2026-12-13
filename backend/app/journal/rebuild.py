@@ -1,0 +1,210 @@
+"""Works the trades of one position out again, keeping what the user added.
+
+Trades and entries are recognised by the fills they hold, never by their order in
+time or by order numbers. The caller commits; a failure leaves everything as it was.
+"""
+
+from sqlalchemy import update
+
+from app.journal.grouping import group
+from app.journal.models import StopEvent, TradeRow, TrancheRow
+from app.journal.results import effective_original
+from app.journal.store import as_stop, in_position, load_fills, lock, owned
+
+
+def rebuild(db, owner_id, broker, account, symbol):
+    position = (broker, account, symbol)
+    lock(db, owner_id)
+    fills = load_fills(db, owner_id, position)
+    trades, _ = group(fills)
+    opened = {f.id: (f.executed_at, f.execution_ref) for f in fills}
+
+    query = in_position(TradeRow, owner_id, position).where(TradeRow.voided_at.is_(None))
+    old = sorted(
+        db.scalars(query),
+        key=lambda r: (opened.get(r.opening_fill_id), r.opening_part, str(r.id)),
+    )
+    live = {row.id for row in old}
+    tranche_rows = [
+        t
+        for t in db.scalars(in_position(TrancheRow, owner_id, position))
+        if t.trade_id is None or t.trade_id in live
+    ]
+    held = {row.id: set() for row in old}
+    for tranche in tranche_rows:
+        if tranche.trade_id:
+            held[tranche.trade_id].update(tranche.fill_ids)
+
+    entered = [{str(e.fill_id) for t in trade.tranches for e in t.entries} for trade in trades]
+    every = [{str(i) for i in trade.fill_ids} for trade in trades]
+    rows, merged = _match_trades(old, held, trades, entered, every)
+
+    for index, trade in enumerate(trades):
+        row = rows[index]
+        if row is None:
+            row = rows[index] = TradeRow(
+                owner_id=owner_id,
+                broker=broker,
+                account=account,
+                symbol=symbol,
+                anchor_fill_id=trade.opening_fill_id,
+            )
+            db.add(row)
+        row.direction = trade.direction
+        row.opening_fill_id, row.opening_part = trade.opening_fill_id, trade.opening_part
+    db.flush()
+
+    for index, row in merged:
+        if index is not None:
+            _carry(row, rows[index])
+    _place_tranches(db, owner_id, position, trades, rows, tranche_rows)
+    for _, row in merged:
+        db.delete(row)
+    db.flush()
+
+
+def _match_trades(old, held, trades, entered, every):
+    """Give each old trade a new one of the same direction, by its first fill, then overlap."""
+    candidates = []
+    for order, row in enumerate(old):
+        for index, trade in enumerate(trades):
+            shared = len(held[row.id] & entered[index])
+            if trade.direction == row.direction and shared:
+                elsewhere = str(row.anchor_fill_id) not in entered[index]
+                candidates.append((elsewhere, -shared, order, index))
+    rows, taken = [None] * len(trades), set()
+    for _, _, order, index in sorted(candidates):
+        if rows[index] is None and order not in taken:
+            rows[index] = old[order]
+            taken.add(order)
+    merged = []
+    for order, row in enumerate(old):
+        if order in taken:
+            continue
+        sharing = [c for c in candidates if c[2] == order]
+        if sharing:
+            index = min(sharing)[3]
+        else:
+            # no trade in this direction holds its entries any more
+            holding = [i for i, fill_ids in enumerate(every) if held[row.id] & fill_ids]
+            index = holding[0] if holding else None
+        merged.append((index, row))
+    return rows, merged
+
+
+def _disagreement(tranche_id, prices):
+    """`tranche_id` is empty when the stops belong to an entry that is gone."""
+    return {
+        "tranche": str(tranche_id) if tranche_id else None,
+        "prices": sorted(f"{p.normalize():f}" for p in prices),
+    }
+
+
+def _record(trade_row, key, *values):
+    """Add to the list of things that disagree, without losing or repeating any."""
+    conflict = dict(trade_row.conflict or {})
+    found = list(conflict.get(key, []))
+    found += [v for v in values if v not in found]
+    conflict[key] = found
+    trade_row.conflict = conflict
+
+
+def _carry(old, new):
+    """Move the user's entries to the trade that took over; record what disagrees."""
+    for key, values in (old.conflict or {}).items():
+        _record(new, key, *values)
+    same_direction = old.direction == new.direction
+    if old.setup_id:
+        if same_direction and not new.setup_id:
+            new.setup_id, new.setup_author = old.setup_id, old.setup_author
+            new.setup_confirmed = old.setup_confirmed
+        elif old.setup_id != new.setup_id:
+            current = [str(new.setup_id)] if new.setup_id else []
+            _record(new, "setupId", *current, str(old.setup_id))
+    if same_direction:
+        new.no_plan = bool(new.no_plan or old.no_plan)
+    if old.notes:
+        if same_direction and not new.notes:
+            new.notes = old.notes
+        elif old.notes != new.notes:
+            _record(new, "notes", *([new.notes] if new.notes else []), old.notes)
+
+
+def _place_tranches(db, owner_id, position, trades, rows, existing):
+    broker, account, symbol = position
+    wanted = [
+        (trade_row, number, [str(e.fill_id) for e in tranche.entries])
+        for trade, trade_row in zip(trades, rows, strict=True)
+        for number, tranche in enumerate(trade.tranches)
+    ]
+    # a row's first fill is the one it was made for, so it goes where that fill goes
+    candidates = sorted(
+        (
+            row.fill_ids[0] not in fill_ids,
+            -len(set(row.fill_ids) & set(fill_ids)),
+            index,
+            str(row.id),
+            row,
+        )
+        for index, (_, _, fill_ids) in enumerate(wanted)
+        for row in existing
+        if set(row.fill_ids) & set(fill_ids)
+    )
+    placed, used = {}, set()
+    for _, _, index, row_id, row in candidates:
+        if index not in placed and row_id not in used:
+            placed[index] = row
+            used.add(row_id)
+
+    for index, (trade_row, number, fill_ids) in enumerate(wanted):
+        row = placed.get(index)
+        if row is None:
+            row = placed[index] = TrancheRow(
+                owner_id=owner_id, broker=broker, account=account, symbol=symbol
+            )
+            db.add(row)
+        known = [i for i in (row.fill_ids or []) if i in fill_ids]
+        row.trade_id, row.position = trade_row.id, number
+        row.fill_ids = known + [i for i in fill_ids if i not in known]
+    db.flush()
+
+    for row in existing:
+        if str(row.id) not in used:
+            _retire(db, owner_id, row, wanted, placed, trades, rows)
+    db.flush()
+
+
+def _retire(db, owner_id, row, wanted, placed, trades, rows):
+    """An entry with no counterpart: its stops move to the entry that absorbed it, or wait."""
+
+    def history(tranche_id):
+        query = owned(StopEvent, owner_id).where(StopEvent.tranche_id == tranche_id)
+        return db.scalars(query.order_by(StopEvent.seq)).all()
+
+    stops = history(row.id)
+    if not stops:
+        db.delete(row)
+        return
+    absorbed = [i for i, (_, _, fill_ids) in enumerate(wanted) if set(row.fill_ids) & set(fill_ids)]
+    if absorbed:
+        target, trade_row = placed[absorbed[0]], wanted[absorbed[0]][0]
+        chosen = [effective_original([as_stop(s) for s in h]) for h in (stops, history(target.id))]
+        prices = {stop.price for stop in chosen if stop}
+        if len(prices) > 1:
+            _record(trade_row, "stops", _disagreement(target.id, prices))
+        db.execute(
+            update(StopEvent)
+            .where(StopEvent.owner_id == owner_id, StopEvent.tranche_id == row.id)
+            .values(tranche_id=target.id)
+        )
+        db.delete(row)
+    elif row.trade_id:
+        # its fills only close something now; keep the stops in case it comes back
+        holding = [
+            trade_row
+            for trade, trade_row in zip(trades, rows, strict=True)
+            if set(row.fill_ids) & {str(i) for i in trade.fill_ids}
+        ]
+        if holding:
+            _record(holding[0], "stops", _disagreement(None, {s.price for s in stops}))
+        row.trade_id = None

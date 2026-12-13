@@ -6,6 +6,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import auth
 from app.db import database_is_up, make_engine
+from app.journal import fills_api, setups_api, trades_api
 from app.settings import Settings
 
 # the screens load nothing from other sites
@@ -63,6 +64,8 @@ def create_app(settings=None):
         return JSONResponse({"detail": problems}, 422)
 
     app.include_router(auth.router)
+    for journal_api in (trades_api, setups_api, fills_api):
+        app.include_router(journal_api.router)
 
     @app.get("/api/health")
     def health(response: Response, up: bool = Depends(database_is_up)):
