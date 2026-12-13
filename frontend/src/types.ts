@@ -11,6 +11,8 @@ export interface Conflict {
   notes?: string[];
   setupId?: string[];
   stops?: { tranche: string | null; prices: string[] }[];
+  lesson?: string[];
+  exitReasonId?: string[];
 }
 
 export interface TradeSummary {
@@ -39,6 +41,8 @@ export interface TradeSummary {
   cost: string;
   netPercent: string;
   notes: string;
+  mistakeTags: string[];
+  changedSinceReview: boolean;
   result: 'open' | 'win' | 'loss' | 'be';
   error: string | null;
   conflict: Conflict | null;
@@ -97,11 +101,24 @@ export interface FillView {
   adjustments: Adjustment[];
 }
 
+export interface Screenshot {
+  id: string;
+  contentType: string;
+  size: number;
+  createdAt: string;
+}
+
 export interface TradeDetail extends TradeSummary {
+  exitReasonId: string | null;
+  exitReason: string | null;
+  mistakeTagIds: string[];
+  lesson: string;
+  screenshots: Screenshot[];
   tranches: Tranche[];
   fills: FillView[];
 }
 
+/** One entry of a list the user keeps: setups, exit reasons or mistake tags. */
 export interface Setup {
   id: string;
   name: string;
@@ -143,6 +160,10 @@ export interface Status {
       notes: string;
       setup: string | null;
       stops: string[];
+      lesson: string;
+      exitReason: string | null;
+      mistakeTags: string[];
+      screenshots: number;
     }[];
     skipped: string[];
     token: { rejected?: boolean; daysLeft?: number } | null;

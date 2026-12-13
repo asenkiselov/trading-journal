@@ -100,6 +100,11 @@ class TradeChange(Input):
     setup_id: UUID | None = None
     no_plan: bool = False
     notes: Notes = ""
+    exit_reason_id: UUID | None = None
+    mistake_tag_ids: Annotated[list[UUID], Field(max_length=100)] = []
+    lesson: Notes = ""
+    # "I looked again": records the executions as they are now and changes nothing else
+    reviewed: Literal[True] = True
 
 
 class Void(Input):

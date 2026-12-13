@@ -7,9 +7,11 @@ export function useLoad<T>(path: string) {
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
   const latest = useRef(0);
+  const waiting = useRef(0);
 
   const reload = useCallback(async () => {
     const mine = ++latest.current;
+    waiting.current++;
     try {
       const data = await request<T>(path);
       if (mine !== latest.current) return true;
@@ -23,6 +25,8 @@ export function useLoad<T>(path: string) {
       setMissing(problem instanceof ApiError && [404, 422].includes(problem.status));
       setError(messageOf(problem));
       return false;
+    } finally {
+      waiting.current--;
     }
   }, [path]);
 
@@ -32,7 +36,15 @@ export function useLoad<T>(path: string) {
     void reload();
   }, [reload]);
 
-  const set = useCallback((data: T) => setLoaded({ path, data }), [path]);
+  /** Shows the answer to a change. A reload already on its way may be older, so it is redone. */
+  const set = useCallback(
+    (data: T) => {
+      latest.current++;
+      setLoaded({ path, data });
+      if (waiting.current) void reload();
+    },
+    [path, reload],
+  );
   const data = loaded?.path === path ? loaded.data : null;
   return { data, error, missing, reload, set };
 }

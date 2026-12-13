@@ -28,3 +28,23 @@ def test_never_overwrites(tmp_path):
 def test_reads_stay_inside_the_folder(tmp_path, name):
     with pytest.raises(ValueError):
         LocalStorage(tmp_path / "data").read(name)
+
+
+def test_a_folder_inside_a_folder_is_private_all_the_way(tmp_path):
+    name, _ = LocalStorage(tmp_path).save("attachments/someone", b"x", ".png")
+    for folder in ("attachments", "attachments/someone"):
+        assert stat.S_IMODE((tmp_path / folder).stat().st_mode) == 0o700
+    assert name.startswith("attachments/someone/")
+
+
+def test_deletes_one_file_and_does_not_mind_a_missing_one(tmp_path):
+    storage = LocalStorage(tmp_path / "data")
+    name, _ = storage.save("reports", b"x", ".xml")
+    storage.delete(name)
+    storage.delete(name)
+    assert not (tmp_path / "data" / name).exists()
+    outside = tmp_path / "keep"
+    outside.write_bytes(b"x")
+    with pytest.raises(ValueError):
+        storage.delete("../keep")
+    assert outside.exists()

@@ -74,6 +74,10 @@ def _hidden(db, owner_id, journal):
                 "notes": row.notes,
                 "setup": setup.name if setup else None,
                 "stops": [views.number(e.price) for e in stops],
+                "lesson": row.lesson,
+                "exitReason": journal.exit_reason_name(row),
+                "mistakeTags": journal.mistake_tag_names(row),
+                "screenshots": journal.screenshots(row),
             }
         )
     return found

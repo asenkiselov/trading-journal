@@ -140,6 +140,7 @@ test('each row has result, side, prices, cost, net percent and note', async () =
     'Net %',
     'R',
     'Setup',
+    'Mistakes',
     'Note',
   ]);
   const cells = [...loss.querySelectorAll('td')].map((c) => c.textContent);

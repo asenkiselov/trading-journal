@@ -168,7 +168,7 @@ test('the address picks the screen', async () => {
   location.hash = '#/setups';
   show();
   expect(await screen.findByTestId('setup-list-empty')).toBeTruthy();
-  expect(screen.getByTestId('nav-setups').getAttribute('aria-current')).toBe('page');
+  expect(screen.getByTestId('nav-lists').getAttribute('aria-current')).toBe('page');
   location.hash = '#/trades';
   expect(await screen.findByTestId('trade-list-empty')).toBeTruthy();
 });

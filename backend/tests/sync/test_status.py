@@ -5,7 +5,14 @@ from decimal import Decimal as D
 
 from sqlalchemy import select
 
-from app.journal.models import FillRecord, TradeRow
+from app.journal.models import (
+    Attachment,
+    ExitReason,
+    FillRecord,
+    MistakeTag,
+    TradeMistakeTag,
+    TradeRow,
+)
 from app.sync.models import SyncRun
 from app.sync.status import status
 from tests.sync.fixtures import borrow, position, report, statement, trade, value
@@ -191,3 +198,31 @@ def test_an_interrupted_run_is_not_the_latest_finished_one(db, ann, connection):
     found = check(db, ann)
     assert found["lastFinished"].startswith("2024-03-04T08:01")
     assert found["lastStarted"].startswith("2024-03-04T08:00")
+
+
+def test_a_hidden_trade_shows_its_review(db, ann, ingest):
+    ingest(day(trades=[trade("e1", "BUY", 10, 5)]))
+    row = db.scalar(select(TradeRow))
+    row.lesson = "wait for the close"
+    row.exit_reason_id = db.scalar(select(ExitReason).where(ExitReason.name == "sell rule")).id
+    tag = db.scalar(select(MistakeTag).where(MistakeTag.name == "oversized"))
+    db.add(TradeMistakeTag(owner_id=ann.id, trade_id=row.id, tag_id=tag.id))
+    db.add(
+        Attachment(
+            owner_id=ann.id,
+            trade_id=row.id,
+            name="x.png",
+            content_type="image/png",
+            size=1,
+            content_hash="0" * 64,
+        )
+    )
+    db.commit()
+    ingest(report(statement(values=[value("100")]), generated="20240305;060000"))
+    (hidden,) = check(db, ann)["warnings"]["hiddenTrades"]
+    assert hidden["lesson"] == "wait for the close"
+    assert (hidden["exitReason"], hidden["mistakeTags"], hidden["screenshots"]) == (
+        "sell rule",
+        ["oversized"],
+        1,
+    )

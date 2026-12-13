@@ -4,7 +4,7 @@ import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from app.models import Base, User
@@ -39,3 +39,18 @@ def test_migrations_match_the_models(engine):
     with engine.connect() as connection:
         context = MigrationContext.configure(connection)
         assert compare_metadata(context, Base.metadata) == []
+
+
+def test_accounts_that_already_exist_get_the_lists(engine, alembic_config):
+    command.downgrade(alembic_config, "0004")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "insert into users (id, username, password_hash) "
+                "values (gen_random_uuid(), 'old', 'x')"
+            )
+        )
+    command.upgrade(alembic_config, "head")
+    with engine.connect() as connection:
+        for table in ("exit_reasons", "mistake_tags"):
+            assert connection.scalar(text(f"select count(*) from {table}")) == 4

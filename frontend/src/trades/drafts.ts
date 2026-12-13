@@ -6,6 +6,9 @@ export interface Edits {
   setupId?: string;
   noPlan?: boolean;
   notes?: string;
+  exitReasonId?: string;
+  mistakeTagIds?: string[];
+  lesson?: string;
 }
 
 const drafts = new Map<string, Edits>();
@@ -17,10 +20,17 @@ export const keepDraft = (tradeId: string, edits: Edits) => {
 };
 export const clearDrafts = () => drafts.clear();
 
+/** Lists are compared as sets: the order of ticking means nothing. */
+export function same(a: unknown, b: unknown) {
+  if (Array.isArray(a) && Array.isArray(b))
+    return a.length === b.length && a.every((item) => b.includes(item));
+  return a === b;
+}
+
 /** Only what differs from the stored values counts as unsaved. */
-export function unsaved(edits: Edits, stored: Required<Edits>): Edits {
+export function unsaved(edits: Edits, stored: Edits): Edits {
   const left = { ...edits };
   for (const name of Object.keys(left) as (keyof Edits)[])
-    if (left[name] === stored[name]) delete left[name];
+    if (same(left[name], stored[name])) delete left[name];
   return left;
 }

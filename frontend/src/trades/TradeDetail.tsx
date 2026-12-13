@@ -15,7 +15,9 @@ import { CompleteTrade } from './CompleteTrade';
 import { FillDialog } from './FillDialog';
 import { FillTable } from './FillTable';
 import { ResultLabel, SideLabel } from './Labels';
+import { ReviewPanel } from './ReviewPanel';
 import { ReviewReasons } from './ReviewReasons';
+import { Screenshots } from './Screenshots';
 import { TrancheTable } from './TrancheTable';
 import { VoidDialog } from './VoidDialog';
 
@@ -135,6 +137,8 @@ export function TradeDetail({ id }: { id: string }) {
       </Card>
       {data.status !== 'voided' && <CompleteTrade trade={data} stale={!!error} onSaved={set} />}
       <TrancheTable trade={data} stale={stale} reload={reload} />
+      <ReviewPanel trade={data} stale={stale} onSaved={set} />
+      <Screenshots trade={data} stale={stale} reload={reload} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">Executions</h3>
         {editable && (

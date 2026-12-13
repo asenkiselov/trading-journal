@@ -10,7 +10,9 @@ export function server(replies: Replies) {
   const calls: { method: string; path: string; body: unknown }[] = [];
   vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
-    calls.push({ method, path, body: init?.body ? JSON.parse(init.body as string) : undefined });
+    // a screenshot is sent as the file itself, everything else as JSON
+    const sent = typeof init?.body === 'string' ? JSON.parse(init.body) : (init?.body ?? undefined);
+    calls.push({ method, path, body: sent });
     const found = replies[`${method} ${path}`] ?? ([404, { detail: 'Not found.' }] as Reply);
     const queued = Array.isArray(found[0]) ? (found as Reply[]) : [found as Reply];
     const [status, body] = queued.length > 1 ? queued.shift()! : queued[0];
@@ -94,10 +96,17 @@ export const trade = (over: Partial<TradeDetail> = {}): TradeDetail => ({
   cost: '500.00',
   netPercent: '0.036',
   notes: '',
+  mistakeTags: [],
+  changedSinceReview: false,
   result: 'win',
   error: null,
   conflict: null,
   voidReason: null,
+  exitReasonId: null,
+  exitReason: null,
+  mistakeTagIds: [],
+  lesson: '',
+  screenshots: [],
   tranches: [tranche()],
   fills: [fill()],
   ...over,

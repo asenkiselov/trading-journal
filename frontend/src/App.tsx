@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, whenSignedOut } from './api';
 import { clearDrafts } from './trades/drafts';
 import { useRoute } from './routes';
-import { SetupList } from './setups/SetupList';
+import { Lists } from './lists/Lists';
 import { SideMenu } from './SideMenu';
 import { SignIn } from './SignIn';
 import { SyncStatus } from './sync/SyncStatus';
@@ -20,7 +20,7 @@ function Journal() {
       <div className="min-w-0 flex-1">
         {route.page === 'trades' && <TradeList filters={route.filters} />}
         {route.page === 'trade' && <TradeDetail key={route.id} id={route.id} />}
-        {route.page === 'setups' && <SetupList />}
+        {route.page === 'lists' && <Lists />}
         {route.page === 'sync' && <SyncStatus />}
       </div>
     </div>

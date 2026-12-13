@@ -4,7 +4,8 @@ import { parseRoute, tradeHref, tradesHref } from './routes';
 test('addresses for the list, one trade and the setups', () => {
   expect(parseRoute('')).toEqual({ page: 'trades', filters: {} });
   expect(parseRoute('#/nonsense')).toEqual({ page: 'trades', filters: {} });
-  expect(parseRoute('#/setups')).toEqual({ page: 'setups' });
+  expect(parseRoute('#/lists')).toEqual({ page: 'lists' });
+  expect(parseRoute('#/setups')).toEqual({ page: 'lists' });
   expect(parseRoute('#/sync')).toEqual({ page: 'sync' });
   expect(parseRoute(tradeHref('abc'))).toEqual({ page: 'trade', id: 'abc' });
 });

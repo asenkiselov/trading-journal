@@ -39,13 +39,21 @@ Browsers share cookies between all ports of one address, so any other web server
 - **One trade**: results, each entry and add with its stops, and all executions. Choose a setup or
   "no plan", write notes, and record or move stops. A trade shows "Needs review" until it has a setup
   (or "no plan") and a stop for every entry; until then it counts in no R figure.
+- **Review**: on a trade, record why it ended, the mistakes made and the lesson learnt, and attach
+  chart screenshots (PNG, JPEG or WebP, up to 10 MB each): choose a file, or paste one from the
+  clipboard. All of it is optional. A trade whose executions change afterwards says so.
 - **By hand**: add an execution the broker missed, correct any execution (what was received stays
   visible), or void a typed execution or a whole trade. Voiding cannot be undone.
-- **Setups**: your own list. Retire a setup you no longer trade; past trades keep it.
+- **Lists**: your setups, exit reasons and mistake tags. Retire one you no longer use; past trades
+  keep it.
 - **Sync**: the last IBKR sync, anything that needs a look, and "Sync now".
 
 "Correct original" fixes a stop that was typed wrongly. To record that you moved a stop, use "Move
 stop". Dates and times are US Eastern.
+
+Screenshots are files in the app's data folder (for your own data,
+`~/Library/Application Support/trading-journal/real/attachments`), not in the database, so a copy of
+the database alone does not include them. Removing a screenshot deletes its file.
 
 ## Interactive Brokers sync
 You need an activity Flex query (trades at execution level, open positions, cash transactions, borrow fee
@@ -72,13 +80,15 @@ Every route needs a signed-in session. Money, prices and quantities are sent and
 | Route | Purpose |
 |-------|---------|
 | `GET /api/trades`, `GET /api/trades/{id}` | Trades with results; filter by status, symbol, date, direction, setup |
-| `PATCH /api/trades/{id}` | Setup, "no plan", notes |
+| `PATCH /api/trades/{id}` | Setup, "no plan", notes, exit reason, mistake tags, lesson |
 | `POST /api/trades/{id}/void` | Set a wrong trade aside; nothing is deleted |
 | `POST /api/tranches/{id}/stops` | Record the original stop, then each move |
 | `POST /api/tranches/{id}/stop-corrections` | Correct an original stop, with a reason |
 | `POST /api/fills`, `POST /api/fills/{id}/adjustments` | Add a fill by hand; correct one without changing it |
 | `POST /api/fills/{id}/void` | Set aside a fill added by hand |
+| `POST /api/trades/{id}/attachments`, `GET/DELETE /api/attachments/{id}` | Add a screenshot (the image is the request body); see or delete one |
 | `GET/POST/PATCH/DELETE /api/setups` | Your list of setups |
+| `GET/POST/PATCH/DELETE /api/exit-reasons`, `/api/mistake-tags` | Your lists for reviews |
 | `GET/PUT /api/connections/ibkr` | Query ID and dates; never the token |
 | `POST /api/sync`, `GET /api/sync/status` | Ask for a sync; see the last one and its warnings |
 

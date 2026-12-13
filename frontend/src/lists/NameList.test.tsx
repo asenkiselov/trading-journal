@@ -1,7 +1,17 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { server, setup } from '@/test/server';
-import { SetupList } from './SetupList';
+import { NameList } from './NameList';
+
+const SetupList = () => (
+  <NameList
+    url="/api/setups"
+    prefix="setup"
+    title="Setups"
+    addLabel="New setup"
+    empty="No setups yet."
+  />
+);
 
 afterEach(() => {
   cleanup();

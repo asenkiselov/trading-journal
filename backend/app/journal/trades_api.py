@@ -9,7 +9,16 @@ from fastapi import APIRouter, HTTPException, Query
 from app.journal import schemas, store, views
 from app.journal.deps import Db, Owner, fetch
 from app.journal.grouping import group
-from app.journal.models import FillRecord, Setup, StopEvent, TradeRow, TrancheRow
+from app.journal.models import (
+    ExitReason,
+    FillRecord,
+    MistakeTag,
+    Setup,
+    StopEvent,
+    TradeMistakeTag,
+    TradeRow,
+    TrancheRow,
+)
 from app.journal.rebuild import rebuild
 from app.models import now
 
@@ -79,8 +88,11 @@ def read_trade(trade_id: UUID, db: Db, owner: Owner):
 @router.patch("/trades/{trade_id}")
 def change_trade(trade_id: UUID, change: schemas.TradeChange, db: Db, owner: Owner):
     store.lock(db, owner.id)
-    _, row = _trade(db, owner.id, trade_id)
+    journal, row = _trade(db, owner.id, trade_id)
     sent = change.model_fields_set
+    reviewing = sent & {"exit_reason_id", "mistake_tag_ids", "lesson", "reviewed"}
+    if reviewing and row.voided_at:
+        raise HTTPException(409, "The trade is voided.")
     conflict = dict(row.conflict or {})
     if "setup_id" in sent:
         if change.setup_id:
@@ -96,11 +108,46 @@ def change_trade(trade_id: UUID, change: schemas.TradeChange, db: Db, owner: Own
     if "notes" in sent:
         row.notes = change.notes
         conflict.pop("notes", None)
+    if "exit_reason_id" in sent:
+        if change.exit_reason_id:
+            reason = fetch(db, ExitReason, owner.id, change.exit_reason_id)
+            # a disagreement can offer one that has been retired since
+            offered = str(reason.id) in conflict.get("exitReasonId", [])
+            if reason.retired_at and reason.id != row.exit_reason_id and not offered:
+                raise HTTPException(409, "That exit reason is retired.")
+        row.exit_reason_id = change.exit_reason_id
+        conflict.pop("exitReasonId", None)
+    if "mistake_tag_ids" in sent:
+        _set_tags(db, owner.id, row, set(change.mistake_tag_ids))
+    if "lesson" in sent:
+        row.lesson = change.lesson
+        conflict.pop("lesson", None)
+    if reviewing:
+        db.flush()
+        _mark_reviewed(db, owner.id, journal, row)
     row.conflict = conflict or None
     db.flush()
     answer = views.Journal(db, owner.id).detail(row)
     db.commit()
     return answer
+
+
+def _set_tags(db, owner_id, row, wanted):
+    query = store.owned(TradeMistakeTag, owner_id).where(TradeMistakeTag.trade_id == row.id)
+    held = {link.tag_id: link for link in db.scalars(query)}
+    for tag_id in wanted - set(held):
+        if fetch(db, MistakeTag, owner_id, tag_id).retired_at:
+            raise HTTPException(409, "That mistake tag is retired.")
+        db.add(TradeMistakeTag(owner_id=owner_id, trade_id=row.id, tag_id=tag_id))
+    for tag_id in set(held) - wanted:
+        db.delete(held[tag_id])
+
+
+def _mark_reviewed(db, owner_id, journal, row):
+    """Remember the executions the review was made on, or forget them if it is empty."""
+    query = store.owned(TradeMistakeTag, owner_id).where(TradeMistakeTag.trade_id == row.id)
+    empty = not (row.exit_reason_id or row.lesson or db.scalars(query.limit(1)).first())
+    row.reviewed_fills = None if empty else journal.fingerprint(journal.grouped(row)[0])
 
 
 @router.post("/trades/{trade_id}/void")

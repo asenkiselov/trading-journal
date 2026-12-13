@@ -1,5 +1,6 @@
 """TRD-P0-001, 006, SYNC-P0-006: rebuilding trades keeps what the user added."""
 
+import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
@@ -9,7 +10,17 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.journal import rebuild as rebuild_module
-from app.journal.models import FillRecord, Setup, StopEvent, TradeRow, TrancheRow
+from app.journal.models import (
+    Attachment,
+    ExitReason,
+    FillRecord,
+    MistakeTag,
+    Setup,
+    StopEvent,
+    TradeMistakeTag,
+    TradeRow,
+    TrancheRow,
+)
 from app.journal.rebuild import rebuild
 from app.journal.store import lock
 
@@ -238,3 +249,91 @@ def test_a_corrected_stop_is_not_a_disagreement(db, ann, add):
     add("buy", 1, 0.5)
     (merged,) = rows(db, TradeRow)
     assert stops_of(db, first) == [7, 8] and merged.conflict is None
+
+
+def lists(db, ann):
+    reasons = db.scalars(select(ExitReason).where(ExitReason.owner_id == ann.id))
+    tags = db.scalars(select(MistakeTag).where(MistakeTag.owner_id == ann.id))
+    return {r.name: r.id for r in reasons}, {t.name: t.id for t in tags}
+
+
+def review(db, ann, fill_id, lesson="", reason=None, tag=None, picture=None):
+    trade = trade_of(db, fill_id)
+    reasons, tags = lists(db, ann)
+    trade.lesson, trade.exit_reason_id = lesson, reasons.get(reason)
+    if tag:
+        db.add(TradeMistakeTag(owner_id=ann.id, trade_id=trade.id, tag_id=tags[tag]))
+    if picture:
+        db.add(
+            Attachment(
+                owner_id=ann.id,
+                trade_id=trade.id,
+                name=picture,
+                content_type="image/png",
+                size=1,
+                content_hash="0" * 64,
+            )
+        )
+    db.commit()
+
+
+def test_a_new_account_starts_with_the_lists(db, ann):
+    reasons, tags = lists(db, ann)
+    assert sorted(reasons) == [
+        "discretionary",
+        "partial into strength",
+        "sell rule",
+        "stopped out",
+    ]
+    assert sorted(tags) == ["chased entry", "ignored rule", "moved stop down", "oversized"]
+
+
+@pytest.mark.parametrize("what", ["lesson", "reason", "tag", "picture"])
+def test_any_review_keeps_a_trade_that_stops_counting(db, ann, add, what):
+    bought = add("buy", 1, 0, "o1")
+    values = {"lesson": "wait", "reason": "sell rule", "tag": "oversized", "picture": "p.png"}
+    review(db, ann, bought, **{what: values[what]})
+    (trade,) = rows(db, TradeRow)
+    kept = trade.id
+    db.get(FillRecord, uuid.UUID(bought)).cancelled_at = datetime.now(UTC)
+    db.commit()
+    rebuild(db, ann.id, *KEY)
+    db.commit()
+    assert [t.id for t in rows(db, TradeRow)] == [kept]
+
+
+def test_merged_trades_keep_both_reviews(db, ann, add):
+    first = add("buy", 1, 0)
+    add("sell", 1, 1)
+    second = add("buy", 1, 3)
+    review(db, ann, first, "early", "sell rule", "oversized", "one.png")
+    review(db, ann, second, "late", "stopped out", "chased entry", "two.png")
+    reasons, tags = lists(db, ann)
+    add("buy", 1, 0.5)  # the position never went flat
+    (merged,) = rows(db, TradeRow)
+    assert (merged.lesson, merged.exit_reason_id) == ("early", reasons["sell rule"])
+    assert merged.conflict["lesson"] == ["early", "late"]
+    assert merged.conflict["exitReasonId"] == [
+        str(reasons["sell rule"]),
+        str(reasons["stopped out"]),
+    ]
+    assert {t.tag_id for t in rows(db, TradeMistakeTag)} == {
+        tags["oversized"],
+        tags["chased entry"],
+    }
+    assert sorted((a.name, a.trade_id == merged.id) for a in rows(db, Attachment)) == [
+        ("one.png", True),
+        ("two.png", True),
+    ]
+
+
+def test_a_merge_takes_the_review_the_survivor_lacks(db, ann, add):
+    add("buy", 1, 0)
+    add("sell", 1, 1)
+    second = add("buy", 1, 3)
+    review(db, ann, second, "late", "stopped out", "oversized")
+    add("buy", 1, 0.5)
+    (merged,) = rows(db, TradeRow)
+    assert (merged.lesson, merged.conflict) == ("late", None)
+    assert merged.exit_reason_id == lists(db, ann)[0]["stopped out"]
+    assert len(rows(db, TradeMistakeTag)) == 1

@@ -1,13 +1,11 @@
-import { type FormEvent, useRef, useState } from 'react';
-import { request } from '@/api';
+import type { FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import type { Setup, TradeDetail } from '@/types';
 import { useLoad } from '@/useLoad';
-import { draftOf, type Edits, keepDraft, unsaved } from './drafts';
-import { useSubmit } from './useSubmit';
+import { useDraft } from './useDraft';
 
 const storedIn = (trade: TradeDetail) => ({
   setupId: trade.setup?.id ?? '',
@@ -28,22 +26,12 @@ export function CompleteTrade({
   const loaded = useLoad<{ items: Setup[] }>('/api/setups');
   const setups = loaded.data?.items ?? [];
   const stored = storedIn(trade);
-  const [edits, setState] = useState<Edits>(() => unsaved(draftOf(trade.id), stored));
-  // the latest edits, also when read after waiting for the server
-  const latest = useRef(edits);
-  function setEdits(next: Edits) {
-    latest.current = next;
-    keepDraft(trade.id, next);
-    setState(next);
-  }
-  const { send, sending, error } = useSubmit();
-  const now = { ...stored, ...edits };
-
-  /** A value typed and taken back is no edit, unless a save is about to change what is stored. */
-  const typed = (change: Edits) => {
-    const next = { ...latest.current, ...change };
-    setEdits(sending ? next : unsaved(next, stored));
-  };
+  const { now, dirty, typed, change, save, sending, error } = useDraft(
+    trade,
+    trade.id,
+    storedIn,
+    onSaved,
+  );
 
   // a retired setup is offered only to the trade that already has it
   const choices = setups.filter((s) => !s.retired || s.id === stored.setupId);
@@ -51,26 +39,9 @@ export function CompleteTrade({
     choices.push({ id: trade.setup.id, name: trade.setup.name, retired: false });
   const nameOf = (id: string) => setups.find((s) => s.id === id)?.name ?? 'another setup';
 
-  function change(body: Record<string, unknown>) {
-    const sent = { ...latest.current };
-    void send(async () => {
-      const answer = await request<TradeDetail>(`/api/trades/${trade.id}`, 'PATCH', body);
-      onSaved(answer);
-      // what was changed again while the answer was on its way stays unsaved
-      const left = { ...latest.current };
-      for (const name of Object.keys(body) as (keyof Edits)[])
-        if (left[name] === sent[name]) delete left[name];
-      setEdits(unsaved(left, storedIn(answer)));
-    });
-  }
-
   function submit(event: FormEvent) {
     event.preventDefault();
-    const body: Record<string, unknown> = {};
-    if (now.setupId !== stored.setupId) body.setupId = now.setupId || null;
-    if (now.noPlan !== stored.noPlan) body.noPlan = now.noPlan;
-    if (now.notes !== stored.notes) body.notes = now.notes;
-    if (Object.keys(body).length) change(body);
+    save();
   }
 
   return (
@@ -160,7 +131,7 @@ export function CompleteTrade({
         <Button type="submit" data-testid="complete-save" disabled={sending || stale}>
           Save
         </Button>
-        {Object.keys(edits).length > 0 && (
+        {dirty && (
           <span data-testid="complete-unsaved" className="text-muted-foreground ml-3 text-sm">
             Not saved yet
           </span>

@@ -7,10 +7,14 @@ export function whenSignedOut(handler: () => void) {
 }
 
 export async function api(path: string, method = 'GET', body?: unknown) {
+  // a file is sent as it is, everything else as JSON
+  const file = body instanceof Blob;
   const response = await fetch(path, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
+    headers: body
+      ? { 'Content-Type': file ? body.type || 'application/octet-stream' : 'application/json' }
+      : undefined,
+    body: file ? body : body ? JSON.stringify(body) : undefined,
   });
   // a refused sign-in is also 401, but the form handles that itself
   const signingIn = method === 'POST' && path === '/api/sessions';
@@ -37,8 +41,7 @@ async function problem(response: Response) {
   // the server's own sentences are shown; lists of field errors are not
   const said = typeof detail === 'string' ? detail : detail?.message;
   let message = 'Something went wrong on the server. Try again.';
-  if ((response.status === 409 || response.status === 422) && typeof said === 'string')
-    message = said;
+  if ([409, 413, 415, 422].includes(response.status) && typeof said === 'string') message = said;
   else if (response.status === 422) message = 'Check the values.';
   else if (response.status === 404) message = 'Not found.';
   return new ApiError(message, response.status, detail);

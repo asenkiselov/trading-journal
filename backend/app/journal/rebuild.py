@@ -6,10 +6,16 @@ time or by order numbers. The caller commits; a failure leaves everything as it 
 
 from datetime import UTC, datetime
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from app.journal.grouping import group
-from app.journal.models import StopEvent, TradeRow, TrancheRow
+from app.journal.models import (
+    Attachment,
+    StopEvent,
+    TradeMistakeTag,
+    TradeRow,
+    TrancheRow,
+)
 from app.journal.results import effective_original
 from app.journal.store import as_stop, in_position, load_fills, lock, owned
 
@@ -61,6 +67,7 @@ def rebuild(db, owner_id, broker, account, symbol):
     for index, row in merged:
         if index is not None:
             _carry(row, rows[index])
+            _move_tags_and_screenshots(db, owner_id, row, rows[index])
     parked = {row.id for index, row in merged if index is None and _added_to(db, owner_id, row)}
     tranche_rows = [t for t in tranche_rows if t.trade_id not in parked]
     _place_tranches(db, owner_id, position, trades, rows, tranche_rows)
@@ -74,6 +81,12 @@ def _added_to(db, owner_id, row):
     """Has the user put anything on this trade that must not be lost?"""
     if row.setup_id or row.notes or row.no_plan or row.conflict:
         return True
+    if row.exit_reason_id or row.lesson:
+        return True
+    for model in (TradeMistakeTag, Attachment):
+        held = select(model.trade_id).where(model.owner_id == owner_id, model.trade_id == row.id)
+        if db.scalars(held.limit(1)).first():
+            return True
     query = (
         owned(StopEvent, owner_id)
         .join(TrancheRow, TrancheRow.id == StopEvent.tranche_id)
@@ -142,11 +155,32 @@ def _carry(old, new):
             _record(new, "setupId", *current, str(old.setup_id))
     if same_direction:
         new.no_plan = bool(new.no_plan or old.no_plan)
-    if old.notes:
-        if same_direction and not new.notes:
-            new.notes = old.notes
-        elif old.notes != new.notes:
-            _record(new, "notes", *([new.notes] if new.notes else []), old.notes)
+    for name, key in (("notes", "notes"), ("lesson", "lesson"), ("exit_reason_id", "exitReasonId")):
+        ours, theirs = getattr(new, name), getattr(old, name)
+        if not theirs:
+            continue
+        if same_direction and not ours:
+            setattr(new, name, theirs)
+        elif theirs != ours:
+            _record(new, key, *[str(v) for v in (ours, theirs) if v])
+    new.reviewed_fills = new.reviewed_fills or old.reviewed_fills
+
+
+def _move_tags_and_screenshots(db, owner_id, old, new):
+    """Facts about the trade rather than choices between two, so nothing can disagree."""
+    query = owned(TradeMistakeTag, owner_id).where(TradeMistakeTag.trade_id.in_([old.id, new.id]))
+    links = db.scalars(query).all()
+    held = {link.tag_id for link in links if link.trade_id == new.id}
+    for link in links:
+        if link.trade_id == old.id:
+            if link.tag_id not in held:
+                db.add(TradeMistakeTag(owner_id=owner_id, trade_id=new.id, tag_id=link.tag_id))
+            db.delete(link)
+    db.execute(
+        update(Attachment)
+        .where(Attachment.owner_id == owner_id, Attachment.trade_id == old.id)
+        .values(trade_id=new.id)
+    )
 
 
 def _place_tranches(db, owner_id, position, trades, rows, existing):

@@ -6,7 +6,7 @@ export type Filters = Partial<Record<(typeof FILTERS)[number], string>>;
 export type Route =
   | { page: 'trades'; filters: Filters }
   | { page: 'trade'; id: string }
-  | { page: 'setups' }
+  | { page: 'lists' }
   | { page: 'sync' };
 
 export function query(filters: Filters) {
@@ -22,7 +22,8 @@ export const tradeHref = (id: string) => `#/trades/${encodeURIComponent(id)}`;
 export function parseRoute(hash: string): Route {
   const [path, search = ''] = hash.replace(/^#\/?/, '').split('?');
   const [first, id] = path.split('/');
-  if (first === 'setups') return { page: 'setups' };
+  // "setups" was the screen's address before the other lists joined it
+  if (first === 'lists' || first === 'setups') return { page: 'lists' };
   if (first === 'sync') return { page: 'sync' };
   if (first === 'trades' && id) return { page: 'trade', id: decodeURIComponent(id) };
   const params = new URLSearchParams(search);

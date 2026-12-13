@@ -13,6 +13,8 @@ function reasons(trade: TradeDetail) {
   });
   if (trade.conflict?.setupId) found.push('After a sync, two setups disagree.');
   if (trade.conflict?.notes) found.push('After a sync, two sets of notes disagree.');
+  if (trade.conflict?.exitReasonId) found.push('After a sync, two exit reasons disagree.');
+  if (trade.conflict?.lesson) found.push('After a sync, two lessons disagree.');
   for (const stop of trade.conflict?.stops ?? []) {
     const index = trade.tranches.findIndex((t) => t.id !== null && t.id === stop.tranche);
     const which = index < 0 ? '' : ` for ${trancheName(index)}`;

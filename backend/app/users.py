@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app import passwords
 from app.db import make_engine
+from app.journal.models import STARTING_LISTS
 from app.models import Session, User
 from app.settings import Settings, SettingsError
 
@@ -41,6 +42,9 @@ def create_user(db, username, password):
         raise AccountError("That username already exists.")
     user = User(username=username, password_hash=passwords.hash_password(password))
     db.add(user)
+    db.flush()
+    for model, names in STARTING_LISTS.items():
+        db.add_all(model(owner_id=user.id, name=name) for name in names)
     db.commit()
     return user
 

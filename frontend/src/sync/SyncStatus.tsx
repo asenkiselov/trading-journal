@@ -152,7 +152,11 @@ export function SyncStatus() {
               <>
                 {t.symbol} ({t.account}){t.setup && `, setup ${t.setup}`}
                 {t.stops.length > 0 && `, stops ${t.stops.join(', ')}`}
+                {t.exitReason && `, exit reason ${t.exitReason}`}
+                {t.mistakeTags.length > 0 && `, mistakes ${t.mistakeTags.join(', ')}`}
+                {t.screenshots > 0 && `, screenshots: ${t.screenshots}`}
                 {t.notes && <span className="block whitespace-pre-wrap">{t.notes}</span>}
+                {t.lesson && <span className="block whitespace-pre-wrap">Lesson: {t.lesson}</span>}
               </>
             )}
           />

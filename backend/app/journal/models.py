@@ -57,6 +57,38 @@ class Setup(Base):
 Index("ix_setups_owner_name", Setup.owner_id, func.lower(Setup.name), unique=True)
 
 
+class ExitReason(Base):
+    __tablename__ = "exit_reasons"
+
+    id: Mapped[uuid.UUID] = _id()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    name: Mapped[str] = mapped_column(String(60))
+    retired_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = _created()
+
+
+Index("ix_exit_reasons_owner_name", ExitReason.owner_id, func.lower(ExitReason.name), unique=True)
+
+
+class MistakeTag(Base):
+    __tablename__ = "mistake_tags"
+
+    id: Mapped[uuid.UUID] = _id()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    name: Mapped[str] = mapped_column(String(60))
+    retired_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = _created()
+
+
+Index("ix_mistake_tags_owner_name", MistakeTag.owner_id, func.lower(MistakeTag.name), unique=True)
+
+# what a new account starts with; the user changes them as they like
+STARTING_LISTS = {
+    ExitReason: ["stopped out", "partial into strength", "sell rule", "discretionary"],
+    MistakeTag: ["chased entry", "oversized", "moved stop down", "ignored rule"],
+}
+
+
 class FillRecord(Base):
     __tablename__ = "fills"
     __table_args__ = (
@@ -153,9 +185,43 @@ class TradeRow(Base):
     setup_confirmed: Mapped[bool] = mapped_column(default=False, server_default="false")
     no_plan: Mapped[bool] = mapped_column(default=False, server_default="false")
     notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    exit_reason_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("exit_reasons.id"), index=True
+    )
+    lesson: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # the executions as they were when the review was last saved
+    reviewed_fills: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
     conflict: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     voided_at: Mapped[datetime | None]
     void_reason: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = _created()
+
+
+class TradeMistakeTag(Base):
+    __tablename__ = "trade_mistake_tags"
+
+    trade_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("trades.id", ondelete="CASCADE"), primary_key=True
+    )
+    tag_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("mistake_tags.id"), primary_key=True, index=True
+    )
+    owner_id: Mapped[uuid.UUID] = _owner()
+
+
+class Attachment(Base):
+    """A screenshot; the image itself is a file under the data folder."""
+
+    __tablename__ = "attachments"
+
+    id: Mapped[uuid.UUID] = _id()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    trade_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("trades.id"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    content_type: Mapped[str] = mapped_column(String(20))
+    size: Mapped[int]
+    content_hash: Mapped[str] = mapped_column(String(64))
+    seq: Mapped[int] = _sequence()
     created_at: Mapped[datetime] = _created()
 
 

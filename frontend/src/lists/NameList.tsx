@@ -9,8 +9,21 @@ import { useSubmit } from '@/trades/useSubmit';
 import type { Setup } from '@/types';
 import { useLoad } from '@/useLoad';
 
-export function SetupList() {
-  const { data, error: loadError, reload } = useLoad<{ items: Setup[] }>('/api/setups');
+export function NameList({
+  url,
+  prefix,
+  title,
+  addLabel,
+  empty,
+}: {
+  url: string;
+  /** starts the list's test ids and element ids */
+  prefix: string;
+  title: string;
+  addLabel: string;
+  empty: string;
+}) {
+  const { data, error: loadError, reload } = useLoad<{ items: Setup[] }>(url);
   const [name, setName] = useState('');
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const { send, sending, error } = useSubmit();
@@ -24,66 +37,64 @@ export function SetupList() {
 
   function add(event: FormEvent) {
     event.preventDefault();
-    if (name.trim()) void change('/api/setups', 'POST', { name: name.trim() }, () => setName(''));
+    if (name.trim()) void change(url, 'POST', { name: name.trim() }, () => setName(''));
   }
 
   function rename(event: FormEvent) {
     event.preventDefault();
     if (!renaming?.name.trim()) return;
     const body = { name: renaming.name.trim() };
-    void change(`/api/setups/${renaming.id}`, 'PATCH', body, () => setRenaming(null));
+    void change(`${url}/${renaming.id}`, 'PATCH', body, () => setRenaming(null));
   }
 
   return (
-    <section aria-labelledby="setups-heading">
-      <h2 id="setups-heading" className="mb-3 text-lg font-semibold">
-        Setups
-      </h2>
-      <form onSubmit={add} className="mb-4 flex max-w-md items-end gap-2">
+    <section aria-labelledby={`${prefix}-heading`}>
+      <h3 id={`${prefix}-heading`} className="mb-3 font-semibold">
+        {title}
+      </h3>
+      <form onSubmit={add} className="mb-4 flex items-end gap-2">
         <div className="flex-1">
-          <Label htmlFor="setup-add">New setup</Label>
+          <Label htmlFor={`${prefix}-add`}>{addLabel}</Label>
           <Input
-            id="setup-add"
-            data-testid="setup-add-name"
+            id={`${prefix}-add`}
+            data-testid={`${prefix}-add-name`}
             maxLength={60}
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
         </div>
-        <Button type="submit" data-testid="setup-add-save" disabled={sending}>
+        <Button type="submit" data-testid={`${prefix}-add-save`} disabled={sending}>
           Add
         </Button>
       </form>
       {(error ?? loadError) && (
-        <p role="alert" data-testid="setup-error" className="text-destructive mb-3">
+        <p role="alert" data-testid={`${prefix}-error`} className="text-destructive mb-3">
           {error ?? loadError}
         </p>
       )}
-      {!data && !loadError && <p data-testid="setup-list-loading">Loading…</p>}
-      {data?.items.length === 0 && (
-        <p data-testid="setup-list-empty">No setups yet. Add the ones you trade.</p>
-      )}
+      {!data && !loadError && <p data-testid={`${prefix}-list-loading`}>Loading…</p>}
+      {data?.items.length === 0 && <p data-testid={`${prefix}-list-empty`}>{empty}</p>}
       <ul className="space-y-2">
         {data?.items.map((setup) => (
-          <li key={setup.id} data-testid="setup-list-row" data-id={setup.id}>
+          <li key={setup.id} data-testid={`${prefix}-list-row`} data-id={setup.id}>
             <Card className="flex flex-wrap items-center gap-2 p-3">
               {renaming?.id === setup.id ? (
                 <form onSubmit={rename} className="flex flex-1 flex-wrap gap-2">
                   <Input
                     aria-label={`New name for ${setup.name}`}
-                    data-testid="setup-rename-name"
+                    data-testid={`${prefix}-rename-name`}
                     className="flex-1"
                     maxLength={60}
                     autoFocus
                     value={renaming.name}
                     onChange={(event) => setRenaming({ id: setup.id, name: event.target.value })}
                   />
-                  <Button type="submit" data-testid="setup-rename-save" disabled={sending}>
+                  <Button type="submit" data-testid={`${prefix}-rename-save`} disabled={sending}>
                     Save name
                   </Button>
                   <Button
                     type="button"
-                    data-testid="setup-rename-cancel"
+                    data-testid={`${prefix}-rename-cancel`}
                     onClick={() => setRenaming(null)}
                   >
                     Cancel
@@ -96,27 +107,27 @@ export function SetupList() {
                     {setup.retired && <Badge className="ml-2">Retired</Badge>}
                   </span>
                   <Button
-                    data-testid="setup-rename"
+                    data-testid={`${prefix}-rename`}
                     aria-label={`Rename ${setup.name}`}
                     onClick={() => setRenaming({ id: setup.id, name: setup.name })}
                   >
                     Rename
                   </Button>
                   <Button
-                    data-testid={setup.retired ? 'setup-restore' : 'setup-retire'}
+                    data-testid={`${prefix}-${setup.retired ? 'restore' : 'retire'}`}
                     aria-label={`${setup.retired ? 'Restore' : 'Retire'} ${setup.name}`}
                     disabled={sending}
                     onClick={() =>
-                      change(`/api/setups/${setup.id}`, 'PATCH', { retired: !setup.retired })
+                      change(`${url}/${setup.id}`, 'PATCH', { retired: !setup.retired })
                     }
                   >
                     {setup.retired ? 'Restore' : 'Retire'}
                   </Button>
                   <Button
-                    data-testid="setup-delete"
+                    data-testid={`${prefix}-delete`}
                     aria-label={`Delete ${setup.name}`}
                     disabled={sending}
-                    onClick={() => change(`/api/setups/${setup.id}`, 'DELETE')}
+                    onClick={() => change(`${url}/${setup.id}`, 'DELETE')}
                   >
                     Delete
                   </Button>

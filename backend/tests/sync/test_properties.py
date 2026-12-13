@@ -10,7 +10,17 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.journal import views
-from app.journal.models import BorrowFeeRow, FillRecord, StopEvent, TradeRow, TrancheRow
+from app.journal.models import (
+    Attachment,
+    BorrowFeeRow,
+    ExitReason,
+    FillRecord,
+    MistakeTag,
+    StopEvent,
+    TradeMistakeTag,
+    TradeRow,
+    TrancheRow,
+)
 from app.models import Base
 from app.sync import run
 from app.sync.apply import apply, record_report
@@ -199,6 +209,57 @@ def test_stops_are_never_lost_or_left_out_of_sight(engine, reports):
         for tranche in db.scalars(select(TrancheRow)):
             # an entry always shows on a trade of its own symbol, or on none and is flagged
             assert tranche.trade_id is None or trades[tranche.trade_id] == tranche.symbol
+
+
+def reviews(engine):
+    """Every lesson, tag and screenshot the user has, wherever it now hangs."""
+    with Session(engine) as db:
+        rows = db.scalars(select(TradeRow)).all()
+        words = " ".join(f"{r.lesson} {r.conflict}" for r in rows)
+        tags = {t.tag_id for t in db.scalars(select(TradeMistakeTag))}
+        pictures = sorted(a.name for a in db.scalars(select(Attachment)))
+    return words, tags, pictures
+
+
+@FEW
+@given(histories())
+def test_no_sync_loses_a_review(engine, reports):
+    owner = fresh_owner(engine)
+    lessons, tagged, pictures, chosen = set(), set(), [], set()
+    for number, raw in enumerate(reports):
+        ingest(engine, owner, raw)
+        with Session(engine) as db:
+            available = [t.id for t in db.scalars(select(MistakeTag))]
+            for index, row in enumerate(db.scalars(select(TradeRow))):
+                if not row.lesson:
+                    reason = db.scalars(select(ExitReason).order_by(ExitReason.name)).all()
+                    row.exit_reason_id = reason[(number + index) % len(reason)].id
+                    chosen.add(str(row.exit_reason_id))
+                    row.lesson = f"lesson {number}.{index}."
+                    lessons.add(row.lesson)
+                    tag = available[(number + index) % len(available)]
+                    if not db.get(TradeMistakeTag, (row.id, tag)):
+                        db.add(TradeMistakeTag(owner_id=owner, trade_id=row.id, tag_id=tag))
+                    tagged.add(tag)
+                    pictures.append(f"{number}-{index}.png")
+                    db.add(
+                        Attachment(
+                            owner_id=owner,
+                            trade_id=row.id,
+                            name=pictures[-1],
+                            content_type="image/png",
+                            size=1,
+                            content_hash="0" * 64,
+                        )
+                    )
+            db.commit()
+        with Session(engine) as db:
+            rows = db.scalars(select(TradeRow)).all()
+            reasons = " ".join(f"{r.exit_reason_id} {r.conflict}" for r in rows)
+        assert all(reason in reasons for reason in chosen)
+        words, tags, kept = reviews(engine)
+        assert all(lesson in words for lesson in lessons)
+        assert tags >= tagged and kept == sorted(pictures)
 
 
 @FEW

@@ -1,11 +1,22 @@
 """Puts stored records and worked-out figures together for the API."""
 
 from dataclasses import replace
+from datetime import UTC
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 from app.journal import results, store
 from app.journal.grouping import group, trade_date
-from app.journal.models import BorrowFeeRow, FillRecord, Setup, TradeRow, TrancheRow
+from app.journal.models import (
+    Attachment,
+    BorrowFeeRow,
+    ExitReason,
+    FillRecord,
+    MistakeTag,
+    Setup,
+    TradeMistakeTag,
+    TradeRow,
+    TrancheRow,
+)
 
 
 def number(value, places=8):
@@ -66,6 +77,42 @@ class Journal:
         for row in db.scalars(store.owned(TrancheRow, owner_id)):
             self.tranches.setdefault(row.trade_id, []).append(row)
         self.setups = {s.id: s for s in db.scalars(store.owned(Setup, owner_id))}
+        self.reasons = {r.id: r for r in db.scalars(store.owned(ExitReason, owner_id))}
+        self.tags = {t.id: t for t in db.scalars(store.owned(MistakeTag, owner_id))}
+        self.trade_tags = {}  # trade id -> tag ids
+        for link in db.scalars(store.owned(TradeMistakeTag, owner_id)):
+            self.trade_tags.setdefault(link.trade_id, []).append(link.tag_id)
+        self.attachments = {}  # trade id -> rows, oldest first
+        query = store.owned(Attachment, owner_id).order_by(Attachment.seq)
+        for attachment in db.scalars(query):
+            self.attachments.setdefault(attachment.trade_id, []).append(attachment)
+
+    def exit_reason_name(self, row):
+        reason = self.reasons.get(row.exit_reason_id)
+        return reason and reason.name
+
+    def mistake_tag_names(self, row):
+        return sorted(self.tags[i].name for i in self.trade_tags.get(row.id, []))
+
+    def screenshots(self, row):
+        return len(self.attachments.get(row.id, []))
+
+    def fingerprint(self, trade):
+        """What the trade is made of; a different list means it has changed."""
+        # how much of each fill is this trade's: a fill can be shared with the next one
+        portions = {}
+        for tranche in trade.tranches:
+            for entry in tranche.entries:
+                portions[entry.fill_id] = portions.get(entry.fill_id, 0) + entry.quantity
+            for match in tranche.matches:
+                portions[match.exit_fill_id] = portions.get(match.exit_fill_id, 0) + match.quantity
+        lines = []
+        for fill_id, portion in portions.items():
+            fill = self.fills[fill_id]
+            values = (portion, fill.quantity, fill.price, fill.commission)
+            at = fill.executed_at.astimezone(UTC).isoformat()
+            lines.append("|".join((str(fill_id), *map(number, values), at)))
+        return sorted(lines)
 
     def rows(self):
         query = store.owned(TradeRow, self.owner_id)
@@ -145,6 +192,12 @@ class Journal:
             "cost": money(result.cost),
             "netPercent": number(result.net / result.cost, 4),
             "notes": row.notes,
+            "mistakeTags": self.mistake_tag_names(row),
+            "changedSinceReview": bool(
+                row.reviewed_fills
+                and not row.voided_at
+                and row.reviewed_fills != self.fingerprint(trade)
+            ),
             "result": result.result,
             "error": result.error,
             "conflict": row.conflict,
@@ -175,6 +228,11 @@ class Journal:
         ]
         fill_ids = list(dict.fromkeys(trade.fill_ids))
         return self.summary(row, trade, result) | {
+            "exitReasonId": row.exit_reason_id and str(row.exit_reason_id),
+            "exitReason": self.exit_reason_name(row),
+            "mistakeTagIds": sorted(str(i) for i in self.trade_tags.get(row.id, [])),
+            "lesson": row.lesson,
+            "screenshots": [attachment_view(a) for a in self.attachments.get(row.id, [])],
             "tranches": tranches,
             "fills": [self.fill_view(i) for i in fill_ids],
         }
@@ -209,6 +267,15 @@ class Journal:
                 for a in self.adjustments.get(fill_id, [])
             ],
         }
+
+
+def attachment_view(attachment):
+    return {
+        "id": str(attachment.id),
+        "contentType": attachment.content_type,
+        "size": attachment.size,
+        "createdAt": attachment.created_at.isoformat(),
+    }
 
 
 def stop_view(event):

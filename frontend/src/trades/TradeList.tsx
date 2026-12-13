@@ -37,6 +37,7 @@ const COLUMNS = [
   'Net %',
   'R',
   'Setup',
+  'Mistakes',
   'Note',
 ];
 
@@ -174,6 +175,7 @@ function Trades({ items }: { items: TradeSummary[] }) {
                     Needs review
                   </Badge>
                 )}
+                {t.changedSinceReview && <Badge className="ml-2">Changed since review</Badge>}
               </Td>
               <Td>{t.entryDate}</Td>
               <Td>{money(t.avgEntry)}</Td>
@@ -191,6 +193,9 @@ function Trades({ items }: { items: TradeSummary[] }) {
                 <Amount value={t.r} text={shown(t.r)} />
               </Td>
               <Td>{t.setup?.name ?? (t.noPlan ? 'No plan' : shown(null))}</Td>
+              <Td className="max-w-48 truncate" title={t.mistakeTags.join(', ') || undefined}>
+                {shown(t.mistakeTags.join(', '))}
+              </Td>
               <Td className="max-w-48 truncate" title={t.notes || undefined}>
                 {shown(t.notes)}
               </Td>

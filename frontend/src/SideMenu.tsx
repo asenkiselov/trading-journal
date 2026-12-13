@@ -2,7 +2,7 @@
 
 const PAGES = [
   { page: 'trades', href: '#/trades', label: 'Trades' },
-  { page: 'setups', href: '#/setups', label: 'Setups' },
+  { page: 'lists', href: '#/lists', label: 'Lists' },
   { page: 'sync', href: '#/sync', label: 'Sync' },
 ] as const;
 

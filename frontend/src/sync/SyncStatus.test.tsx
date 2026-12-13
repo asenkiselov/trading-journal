@@ -31,7 +31,17 @@ const troubled = status({
       },
     ],
     hiddenTrades: [
-      { symbol: 'EEE', account: 'A1', notes: 'keep me', setup: 'Breakout', stops: ['45'] },
+      {
+        symbol: 'EEE',
+        account: 'A1',
+        notes: 'keep me',
+        setup: 'Breakout',
+        stops: ['45'],
+        lesson: 'wait',
+        exitReason: 'sell rule',
+        mistakeTags: ['oversized'],
+        screenshots: 1,
+      },
     ],
     skipped: ['FFF 2024-03-04: not stored'],
     token: { daysLeft: 9 },
