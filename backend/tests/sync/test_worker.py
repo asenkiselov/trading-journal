@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 
 from app.journal.models import FillRecord
 from app.sync import run, worker
-from app.sync.connector import AuthError, SyncError
+from app.sync.connector import AuthError, NotAvailable, SyncError
 from app.sync.models import RawReport, SyncRun
 from tests.sync.conftest import ScriptedConnector
 from tests.sync.fixtures import report, statement, trade
@@ -23,8 +23,7 @@ def sync(engine, live_settings, connection, connector, today=date(2024, 3, 5)):
 def test_a_first_sync_loads_from_the_history_start(engine, live_settings, connection, rows):
     connector = ScriptedConnector(GOOD)
     assert sync(engine, live_settings, connection, connector) == "ok"
-    # the broker's reports are made at the end of a day, so today is not asked for
-    assert connector.periods == [(date(2024, 3, 1), date(2024, 3, 4))]
+    assert connector.periods == [(date(2024, 3, 1), date(2024, 3, 5))]
     (done,) = rows(SyncRun)
     assert (done.status, done.counts["newFills"]) == ("ok", 1)
     (raw,) = rows(RawReport)
@@ -36,7 +35,7 @@ def test_the_next_sync_overlaps_the_last_by_a_few_days(engine, live_settings, co
     connector = ScriptedConnector(GOOD)
     sync(engine, live_settings, connection, connector, today=date(2024, 3, 20))
     # five days before the last report's day, so every missed day is loaded
-    assert connector.periods == [(date(2024, 3, 1), date(2024, 3, 19))]
+    assert connector.periods == [(date(2024, 3, 1), date(2024, 3, 20))]
 
 
 def test_long_periods_are_split(engine, live_settings, connection, db):
@@ -136,7 +135,7 @@ def test_the_last_piece_of_a_long_period_is_never_only_a_weekend(
     connector = ScriptedConnector(GOOD, GOOD)
     sync(engine, live_settings, connection, connector, today=date(2024, 1, 3))
     first, last = connector.periods
-    assert last[1] == date(2024, 1, 2) and (last[1] - last[0]).days >= 13
+    assert last[1] == date(2024, 1, 3) and (last[1] - last[0]).days >= 13
     assert last[0] <= first[1] + timedelta(days=1)  # no day is left out
 
 
@@ -150,3 +149,20 @@ def test_moving_the_history_start_earlier_loads_it(engine, live_settings, connec
     again = ScriptedConnector(GOOD)
     sync(engine, live_settings, connection, again, today=date(2024, 3, 22))
     assert again.periods[0][0] > date(2024, 2, 1)  # loaded once is enough
+
+
+def test_an_end_day_without_a_statement_steps_back(engine, live_settings, connection, rows):
+    missing = NotAvailable("IBKR refused the request: 1003 Statement is not available.")
+    connector = ScriptedConnector(missing, missing, GOOD)
+    assert sync(engine, live_settings, connection, connector) == "ok"
+    assert [end.day for _, end in connector.periods] == [5, 4, 3]
+    assert len(rows(FillRecord)) == 1
+
+
+def test_it_gives_up_after_a_week_without_a_statement(engine, live_settings, connection, db, rows):
+    connection.history_start = date(2024, 1, 1)
+    db.commit()
+    missing = NotAvailable("IBKR refused the request: 1003 Statement is not available.")
+    connector = ScriptedConnector(*[missing] * 20)
+    assert sync(engine, live_settings, connection, connector) == "failed"
+    assert len(connector.periods) == 8 and "1003" in rows(SyncRun)[0].error

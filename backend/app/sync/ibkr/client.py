@@ -7,7 +7,7 @@ import urllib.request
 
 from defusedxml import ElementTree
 
-from app.sync.connector import AuthError, SyncError
+from app.sync.connector import AuthError, NotAvailable, SyncError
 
 SEND_URL = "https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService/SendRequest"
 # "try again shortly" codes from IBKR's version 3 error table; 1018 is the rate limit
@@ -40,7 +40,7 @@ def _call(url, token, params, get):
 def _failure(root, token):
     code = root.findtext("ErrorCode", "?")
     message = root.findtext("ErrorMessage", "").replace(token, "[token]")[:200]
-    error = AuthError if code in TOKEN_CODES else SyncError
+    error = AuthError if code in TOKEN_CODES else NotAvailable if code == "1003" else SyncError
     return code, error(f"IBKR refused the request: {code} {message}")
 
 

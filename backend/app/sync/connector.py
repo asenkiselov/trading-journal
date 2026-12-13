@@ -18,6 +18,10 @@ class AuthError(SyncError):
     """The token is missing, wrong or expired."""
 
 
+class NotAvailable(SyncError):
+    """The broker has no statement for the days asked for, at least not yet."""
+
+
 class ReportError(SyncError):
     """The downloaded report cannot be used."""
 

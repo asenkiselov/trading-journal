@@ -12,7 +12,7 @@ from app.journal.grouping import EASTERN
 from app.models import now
 from app.storage import LocalStorage
 from app.sync.apply import apply, record_report
-from app.sync.connector import AuthError, SyncError
+from app.sync.connector import AuthError, NotAvailable, SyncError
 from app.sync.fake import FakeConnector
 from app.sync.ibkr import IbkrConnector
 from app.sync.models import ConnectionRow, SyncRun
@@ -20,6 +20,7 @@ from app.sync.models import ConnectionRow, SyncRun
 OVERLAP = timedelta(days=5)
 LONGEST = timedelta(days=364)  # IBKR gives at most 365 days in one report
 BETWEEN_REQUESTS = 6
+STEPS_BACK = 7  # days to try when the last days asked for have no statement yet
 SHORTEST = timedelta(days=13)  # a piece of only a weekend or holiday has no statements
 log = logging.getLogger(__name__)
 
@@ -72,6 +73,23 @@ def _start(db, connection):
     return run, start
 
 
+def _statement(connector, token, query_id, start, stop, pause):
+    """Return (report, its last day asked for).
+
+    The broker refuses a period ending on a day it has no statement for, such as one not
+    finished yet or one without trading, so earlier days are tried.
+    """
+    for back in range(STEPS_BACK + 1):
+        last = stop - timedelta(days=back)
+        if back and connector.needs_token:
+            pause(BETWEEN_REQUESTS)
+        try:
+            return connector.download(token, query_id, start, last), last
+        except NotAvailable:
+            if back == STEPS_BACK or last <= start:
+                raise
+
+
 def _download(settings, connection, connector, start, end, pause):
     token = ""
     if connector.needs_token:
@@ -80,11 +98,12 @@ def _download(settings, connection, connector, start, end, pause):
     reports = []
     while True:
         stop = min(start + LONGEST, end)
-        raw = connector.download(token, connection.query_id, start, stop)
+        final = stop >= end  # stepping back from the last piece leaves nothing more to ask
+        raw, stop = _statement(connector, token, connection.query_id, start, stop, pause)
         # kept before it is read, so an unreadable report can still be looked at
         path, digest = storage.save("reports", raw, ".xml")
         reports.append((connector.parse(raw), path, digest))
-        if stop >= end:
+        if final:
             return reports
         # overlapping is harmless; a tiny last piece is not
         start = min(stop + timedelta(days=1), end - SHORTEST)
@@ -98,8 +117,7 @@ def _locked(engine, settings, connection_id, connector, day, pause):
         run, start = _start(db, connection)
         run_id, owner_id = run.id, connection.owner_id
         try:
-            # reports are made at the end of a day, so ask only up to yesterday
-            end = max((day or today()) - timedelta(days=1), start)
+            end = max(day or today(), start)
             reports = _download(settings, connection, connector, start, end, pause)
             counts, skipped = {}, []
             for report, path, digest in reports:

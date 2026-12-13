@@ -6,7 +6,7 @@ from datetime import date
 
 import pytest
 
-from app.sync.connector import AuthError, SyncError
+from app.sync.connector import AuthError, NotAvailable, SyncError
 from app.sync.ibkr.client import download
 
 TOKEN = "1234567890" * 2 + "1234"  # fake, built so the public-files check ignores it
@@ -125,3 +125,10 @@ def test_the_first_request_is_tried_again_too(code):
     waits = []
     assert run(get, sleep=waits.append) == REPORT
     assert len(seen) == 4 and min(waits) >= 6
+
+
+@pytest.mark.parametrize("replies_before", [(), (OK,)], ids=["first-request", "download"])
+def test_a_missing_statement_is_its_own_error(replies_before):
+    get, _ = replies(*replies_before, fail(1003, "Statement is not available."))
+    with pytest.raises(NotAvailable, match="1003"):
+        run(get)
