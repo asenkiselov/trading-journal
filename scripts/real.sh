@@ -3,10 +3,8 @@
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
-[ "$(git -C "$ROOT" branch --show-current)" = "main" ] ||
-  { echo "The real copy starts only from the main branch." >&2; exit 1; }
-[ -z "$(git -C "$ROOT" status --porcelain)" ] ||
-  { echo "There are uncommitted changes; the real copy will not start." >&2; exit 1; }
+. "$ROOT/scripts/guard.sh"
+require_clean_main
 
 . "$ROOT/scripts/common.sh"
 

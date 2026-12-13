@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     port: int = 8000
     allowed_hosts: str = "127.0.0.1,localhost"
     static_dir: Path | None = None
+    # web pages allowed to send changes, besides the app's own address
+    allowed_origins: str = ""
+    # must be on when the app is served over https
+    cookie_secure: bool = False
     # where broker tokens come from: the Mac Keychain, or a folder of secret files
     keychain_account: str | None = None
     secrets_dir: Path | None = None

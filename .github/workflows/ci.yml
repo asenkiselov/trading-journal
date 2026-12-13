@@ -10,6 +10,8 @@ permissions:
 
 env:
   CI_DB_PASSWORD: ci-only-not-a-secret
+  E2E_USERNAME: ci-user
+  E2E_PASSWORD: ci-only-made-up-password
 
 jobs:
   public-files:
@@ -93,6 +95,9 @@ jobs:
           docker run --rm $ARGS trading-journal:ci alembic upgrade head
           docker run -d --name app $ARGS trading-journal:ci
           curl --retry 15 --retry-delay 1 --retry-all-errors -sf http://127.0.0.1:8000/api/health
+      - name: Create a made-up account for the browser test
+        run: |
+          echo "$E2E_PASSWORD" | docker exec -i app python -m app.users create "$E2E_USERNAME" --password-stdin
       - run: npm ci && npx playwright install --with-deps chromium && npm run e2e
         working-directory: frontend
       - if: failure()

@@ -11,6 +11,7 @@
   --card-foreground: #171717;
   --muted-foreground: #525252;
   --border: #d4d4d4;
+  --input: #737373;
   --destructive: #b91c1c;
 }
 .dark {
@@ -21,6 +22,7 @@
   --card-foreground: #fafafa;
   --muted-foreground: #a3a3a3;
   --border: #404040;
+  --input: #8a8a8a;
   --destructive: #f87171;
 }
 @theme inline {
@@ -30,7 +32,15 @@
   --color-card-foreground: var(--card-foreground);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-input: var(--input);
   --color-destructive: var(--destructive);
+}
+@layer base {
+  *,
+  ::after,
+  ::before {
+    border-color: var(--border);
+  }
 }
 body {
   @apply bg-background text-foreground;

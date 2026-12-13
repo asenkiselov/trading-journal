@@ -16,7 +16,11 @@ def database_url(settings):
 
 def make_engine(settings):
     return create_engine(
-        database_url(settings), pool_pre_ping=True, connect_args={"connect_timeout": 3}
+        database_url(settings),
+        pool_pre_ping=True,
+        connect_args={"connect_timeout": 3},
+        # error messages and logs never repeat what was sent, such as a password hash
+        hide_parameters=True,
     )
 
 

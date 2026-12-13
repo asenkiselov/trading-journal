@@ -1,7 +1,10 @@
 from fastapi import Depends, FastAPI, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app import auth
 from app.db import database_is_up, make_engine
 from app.settings import Settings
 
@@ -12,22 +15,54 @@ CONTENT_SECURITY_POLICY = (
 )
 
 
+def _cross_site_write(request, allowed_origins):
+    """API-P0-003: a browser names the page that sends a write, so others are refused."""
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return False
+    origin = request.headers.get("origin")
+    own = f"{request.url.scheme}://{request.headers.get('host')}"
+    return origin != own and origin not in allowed_origins
+
+
 def create_app(settings=None):
     settings = settings or Settings.load()
     # the built-in API docs pages load scripts from another site, so they are off
-    app = FastAPI(title="Trading Journal", docs_url=None, redoc_url=None)
+    app = FastAPI(
+        title="Trading Journal",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        # runs for every route, so a new route is closed unless it is listed as public
+        dependencies=[Depends(auth.require_sign_in)],
+    )
+    app.state.settings = settings
     app.state.engine = make_engine(settings)
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=[h.strip() for h in settings.allowed_hosts.split(",")]
     )
 
+    allowed_origins = {o.strip() for o in settings.allowed_origins.split(",") if o.strip()}
+
     @app.middleware("http")
-    async def security_headers(request, call_next):
-        response = await call_next(request)
+    async def web_safety(request, call_next):
+        if _cross_site_write(request, allowed_origins):
+            response = JSONResponse({"detail": "Request from another site refused."}, 403)
+        else:
+            response = await call_next(request)
+        if request.url.path.startswith("/api"):
+            response.headers["Cache-Control"] = "no-store"
         response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request, error):
+        # the default answer repeats what was sent, which may be a password
+        problems = [{"loc": e["loc"], "type": e["type"]} for e in error.errors()]
+        return JSONResponse({"detail": problems}, 422)
+
+    app.include_router(auth.router)
 
     @app.get("/api/health")
     def health(response: Response, up: bool = Depends(database_is_up)):

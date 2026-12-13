@@ -6,6 +6,8 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
 export ENV_NAME=dev DB_NAME=journal_dev PORT=8000
 data_folder dev
+# the screens' development server is a second address
+export ALLOWED_ORIGINS=http://127.0.0.1:5173,http://localhost:5173
 
 cd "$ROOT/backend"
 uv run alembic upgrade head
