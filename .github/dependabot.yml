@@ -12,6 +12,10 @@ updates:
     cooldown: { default-days: 7 }
     open-pull-requests-limit: 5
     groups: { frontend: { patterns: ["*"] } }
+    # the Node type definitions must match the Node version in frontend/.nvmrc
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
