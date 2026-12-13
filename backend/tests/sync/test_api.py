@@ -19,7 +19,8 @@ def test_setting_up_a_connection(api, rows):
     (row,) = rows(ConnectionRow)
     assert (row.query_id, row.token_expires, row.history_start) == ("66", None, date(2024, 3, 1))
     assert api.get("/api/connections/ibkr").json() == changed
-    assert api.post("/api/sync").status_code == 202
+    asked = api.post("/api/sync")
+    assert asked.status_code == 202 and asked.json()["at"]
     assert rows(ConnectionRow)[0].requested_at is not None
     assert api.get("/api/sync/status").json()["connected"] is True
 

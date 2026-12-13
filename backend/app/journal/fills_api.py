@@ -4,12 +4,11 @@ import uuid
 
 from fastapi import APIRouter, HTTPException
 
-from app.journal import schemas, store
+from app.journal import schemas, store, views
 from app.journal.deps import Db, Owner, fetch
 from app.journal.grouping import group, trade_date
 from app.journal.models import FillAdjustment, FillRecord, StopEvent, TrancheRow
 from app.journal.rebuild import rebuild
-from app.journal.views import number
 from app.models import now
 
 router = APIRouter(prefix="/api/fills")
@@ -36,6 +35,18 @@ def _refuse(code, message, **more):
     raise HTTPException(409, {"code": code, "message": message} | more)
 
 
+def _holding(db, owner_id, fill_id):
+    """The trade now holding a fill; the later one if it is shared between two."""
+    journal = views.Journal(db, owner_id)
+    holding = [
+        row
+        for row in journal.rows()
+        if not row.voided_at and fill_id in journal.grouped(row)[0].fill_ids
+    ]
+    newest = max(holding, key=lambda row: journal.grouped(row)[1], default=None)
+    return newest and str(newest.id)
+
+
 @router.post("", status_code=201)
 def add_fill(body: schemas.NewFill, db: Db, owner: Owner):
     position = (body.broker, body.account, body.symbol)
@@ -60,23 +71,44 @@ def add_fill(body: schemas.NewFill, db: Db, owner: Owner):
         )
     )
     day = trade_date(body.executed_at)
-    if not body.confirm_duplicate and any(trade_date(r.executed_at) == day for r in synced):
-        _refuse("duplicate", "A synced fill looks the same. Save it anyway?")
+    if not body.confirm_duplicate:
+        if any(trade_date(r.executed_at) == day for r in synced):
+            _refuse("duplicate", "A synced fill looks the same. Save it anyway?")
+        # a retry after a lost answer must not record the same execution twice
+        typed = store.in_position(FillRecord, owner.id, position).where(
+            FillRecord.source == "manual",
+            FillRecord.voided_at.is_(None),
+            FillRecord.side == body.side,
+            FillRecord.quantity == body.quantity,
+            FillRecord.price == body.price,
+            FillRecord.executed_at == body.executed_at,
+        )
+        if db.scalars(typed.limit(1)).first():
+            _refuse("duplicate", "You have already typed this execution. Save it again?")
 
     after = _split_fills([*before, new])
     changed = [i for i in after if i not in _split_fills(before)]
     if changed and not body.confirm_split:
         parts = [
-            {"direction": direction, "quantity": number(quantity)}
+            {"direction": direction, "quantity": views.number(quantity)}
             for direction, quantity in after[changed[0]]
         ]
-        _refuse("split", "This closes a position and opens the opposite one.", parts=parts)
+        message = "This closes a position and opens the opposite one."
+        if changed[0] != new.id:
+            other = next(f for f in before if f.id == changed[0])
+            message = (
+                f"This changes an earlier entry: the {other.side} of "
+                f"{views.number(other.quantity)} on {trade_date(other.executed_at)} would close "
+                "one position and open the opposite one."
+            )
+        _refuse("split", message, parts=parts)
 
     db.add(record)
     db.flush()
     rebuild(db, owner.id, *position)
+    answer = {"id": str(record.id), "tradeId": _holding(db, owner.id, record.id)}
     db.commit()
-    return {"id": str(record.id)}
+    return answer
 
 
 @router.post("/{fill_id}/adjustments", status_code=201)

@@ -22,6 +22,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** the server's structured refusal, when it sends one */
+    readonly detail?: unknown,
   ) {
     super(message);
   }
@@ -34,10 +36,12 @@ async function problem(response: Response) {
     .catch(() => undefined);
   // the server's own sentences are shown; lists of field errors are not
   const said = typeof detail === 'string' ? detail : detail?.message;
-  if ((response.status === 409 || response.status === 422) && typeof said === 'string') return said;
-  if (response.status === 422) return 'Check the values.';
-  if (response.status === 404) return 'Not found.';
-  return 'Something went wrong on the server. Try again.';
+  let message = 'Something went wrong on the server. Try again.';
+  if ((response.status === 409 || response.status === 422) && typeof said === 'string')
+    message = said;
+  else if (response.status === 422) message = 'Check the values.';
+  else if (response.status === 404) message = 'Not found.';
+  return new ApiError(message, response.status, detail);
 }
 
 /** The answer as data; anything else is thrown with a message fit to show. */
@@ -48,7 +52,7 @@ export async function request<T>(path: string, method = 'GET', body?: unknown): 
   } catch {
     throw new ApiError('The server cannot be reached.', 0);
   }
-  if (!response.ok) throw new ApiError(await problem(response), response.status);
+  if (!response.ok) throw await problem(response);
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 

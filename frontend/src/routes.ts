@@ -4,7 +4,10 @@ import { useEffect, useState } from 'react';
 export const FILTERS = ['status', 'symbol', 'from', 'to', 'direction', 'setupId'] as const;
 export type Filters = Partial<Record<(typeof FILTERS)[number], string>>;
 export type Route =
-  { page: 'trades'; filters: Filters } | { page: 'trade'; id: string } | { page: 'setups' };
+  | { page: 'trades'; filters: Filters }
+  | { page: 'trade'; id: string }
+  | { page: 'setups' }
+  | { page: 'sync' };
 
 export function query(filters: Filters) {
   const params = new URLSearchParams();
@@ -20,6 +23,7 @@ export function parseRoute(hash: string): Route {
   const [path, search = ''] = hash.replace(/^#\/?/, '').split('?');
   const [first, id] = path.split('/');
   if (first === 'setups') return { page: 'setups' };
+  if (first === 'sync') return { page: 'sync' };
   if (first === 'trades' && id) return { page: 'trade', id: decodeURIComponent(id) };
   const params = new URLSearchParams(search);
   const filters: Filters = {};

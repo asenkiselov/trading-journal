@@ -26,6 +26,22 @@ def _rounded(value, step):
         return format(value.quantize(step, ROUND_HALF_UP), "f")
 
 
+def totals(closed):
+    """Figures for a set of closed trades' results (PERF-P0-003). Money as shown, to the cent."""
+    wins = [r.net_cents for r in closed if r.result == "win"]
+    losses = [-r.net_cents for r in closed if r.result == "loss"]
+    decided = len(wins) + len(losses)
+    ratio = None
+    if wins and sum(losses):
+        ratio = (sum(wins) / len(wins)) / (sum(losses) / len(losses))
+    return {
+        "closed": len(closed),
+        "net": money(sum((r.net_cents for r in closed), Decimal(0))),
+        "winRate": number(Decimal(len(wins)) / decided, 4) if decided else None,
+        "winLossRatio": number(ratio, 4),
+    }
+
+
 class Journal:
     """One owner's trades, worked out once per request."""
 
@@ -126,6 +142,9 @@ class Journal:
             "risk": money(result.risk),
             "r": None if row.voided_at else number(result.r, 4),
             "pnlPercent": number(result.pnl_percent, 4),
+            "cost": money(result.cost),
+            "netPercent": number(result.net / result.cost, 4),
+            "notes": row.notes,
             "result": result.result,
             "error": result.error,
             "conflict": row.conflict,
@@ -156,7 +175,6 @@ class Journal:
         ]
         fill_ids = list(dict.fromkeys(trade.fill_ids))
         return self.summary(row, trade, result) | {
-            "notes": row.notes,
             "tranches": tranches,
             "fills": [self.fill_view(i) for i in fill_ids],
         }

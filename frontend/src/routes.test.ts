@@ -5,6 +5,7 @@ test('addresses for the list, one trade and the setups', () => {
   expect(parseRoute('')).toEqual({ page: 'trades', filters: {} });
   expect(parseRoute('#/nonsense')).toEqual({ page: 'trades', filters: {} });
   expect(parseRoute('#/setups')).toEqual({ page: 'setups' });
+  expect(parseRoute('#/sync')).toEqual({ page: 'sync' });
   expect(parseRoute(tradeHref('abc'))).toEqual({ page: 'trade', id: 'abc' });
 });
 

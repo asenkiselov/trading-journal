@@ -1,33 +1,10 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, test } from '@playwright/test';
-
-// a made-up account, created for the run by whoever starts the test
-const username = process.env.E2E_USERNAME;
-const password = process.env.E2E_PASSWORD;
-
-async function accessible(page: Page, where: string) {
-  for (const theme of ['light', 'dark']) {
-    const dialog = await page.getByRole('dialog').count();
-    // the theme switch is behind an open dialog, so set the class directly there
-    if (dialog)
-      await page.evaluate(
-        (dark) => document.documentElement.classList.toggle('dark', dark),
-        theme === 'dark',
-      );
-    else await page.getByTestId('theme-select').selectOption(theme);
-    const { violations } = await new AxeBuilder({ page }).analyze();
-    const serious = violations
-      .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-      .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
-    expect(serious, `${where}, ${theme}`).toEqual([]);
-  }
-}
+import { expect, test } from '@playwright/test';
+import { accessible, signIn } from './helpers';
 
 test('find a trade that needs review and complete it (TRD-P0-005, 008, 009, 015)', async ({
   page,
   baseURL,
 }) => {
-  expect(username && password, 'set E2E_USERNAME and E2E_PASSWORD').toBeTruthy();
   const errors: string[] = [];
   const outside: string[] = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -39,10 +16,7 @@ test('find a trade that needs review and complete it (TRD-P0-005, 008, 009, 015)
   const symbol = `E2E${run}`;
   const setupName = `Made up ${run}`;
 
-  await page.goto('/#/setups');
-  await page.getByTestId('signin-username').fill(username!);
-  await page.getByTestId('signin-password').fill(password!);
-  await page.getByTestId('signin-password').press('Enter');
+  await signIn(page, '/#/setups');
 
   await page.getByTestId('setup-add-name').fill(setupName);
   await page.getByTestId('setup-add-save').click();

@@ -3,6 +3,7 @@ import { ApiError, messageOf, request } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { shown, trancheName } from '@/format';
+import { money } from '@/money';
 import type { TradeDetail, Tranche } from '@/types';
 import { CorrectionDialog } from './CorrectionDialog';
 import { StopDialog, type StopValues } from './StopDialog';
@@ -80,11 +81,11 @@ export function TrancheTable({
               {[
                 ['Shares', tranche.quantity],
                 ['Still open', tranche.openQuantity],
-                ['Average entry', tranche.avgEntry],
-                ['Net', tranche.net],
-                ['Original stop', shown(tranche.originalStop)],
-                ['Current stop', shown(tranche.currentStop)],
-                ['Initial risk', shown(tranche.risk)],
+                ['Average entry', money(tranche.avgEntry)],
+                ['Net', money(tranche.net)],
+                ['Original stop', money(tranche.originalStop)],
+                ['Current stop', money(tranche.currentStop)],
+                ['Initial risk', money(tranche.risk)],
                 ['R', shown(tranche.r)],
               ].map(([label, value]) => (
                 <div key={label}>

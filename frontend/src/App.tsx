@@ -3,39 +3,27 @@ import { api, whenSignedOut } from './api';
 import { clearDrafts } from './trades/drafts';
 import { useRoute } from './routes';
 import { SetupList } from './setups/SetupList';
+import { SideMenu } from './SideMenu';
 import { SignIn } from './SignIn';
+import { SyncStatus } from './sync/SyncStatus';
 import { TradeDetail } from './trades/TradeDetail';
 import { TradeList } from './trades/TradeList';
 import { Button } from '@/components/ui/button';
 import { type Theme, useTheme } from './theme';
 
-const PAGES = [
-  { page: 'trades', href: '#/trades', label: 'Trades' },
-  { page: 'setups', href: '#/setups', label: 'Setups' },
-] as const;
-
 function Journal() {
   const route = useRoute();
-  const current = route.page === 'setups' ? 'setups' : 'trades';
+  const current = route.page === 'trade' ? 'trades' : route.page;
   return (
-    <>
-      <nav aria-label="Main" className="mb-4 flex gap-4">
-        {PAGES.map((item) => (
-          <a
-            key={item.page}
-            href={item.href}
-            data-testid={`nav-${item.page}`}
-            aria-current={current === item.page ? 'page' : undefined}
-            className="underline-offset-4 aria-[current=page]:font-semibold aria-[current=page]:underline"
-          >
-            {item.label}
-          </a>
-        ))}
-      </nav>
-      {route.page === 'trades' && <TradeList filters={route.filters} />}
-      {route.page === 'trade' && <TradeDetail key={route.id} id={route.id} />}
-      {route.page === 'setups' && <SetupList />}
-    </>
+    <div className="flex flex-col gap-4 md:flex-row">
+      <SideMenu current={current} />
+      <div className="min-w-0 flex-1">
+        {route.page === 'trades' && <TradeList filters={route.filters} />}
+        {route.page === 'trade' && <TradeDetail key={route.id} id={route.id} />}
+        {route.page === 'setups' && <SetupList />}
+        {route.page === 'sync' && <SyncStatus />}
+      </div>
+    </div>
   );
 }
 
@@ -73,8 +61,8 @@ export default function App() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl p-4 sm:p-6">
-      <header className="mb-6 flex items-center justify-between gap-4">
+    <main className="mx-auto max-w-[110rem] p-4">
+      <header className="mb-4 flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">Trading Journal</h1>
         <div className="flex items-center gap-4">
           <label className="text-muted-foreground text-sm">

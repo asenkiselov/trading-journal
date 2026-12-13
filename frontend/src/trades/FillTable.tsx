@@ -1,6 +1,8 @@
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Table, Td, Th } from '@/components/ui/table';
 import { easternTime } from '@/easternTime';
+import { money } from '@/money';
 import type { FillView } from '@/types';
 
 /** The value that counts, with the one received beside it when they differ. */
@@ -13,7 +15,13 @@ function Value({ now, was }: { now: string; was: string }) {
   );
 }
 
-export function FillTable({ fills }: { fills: FillView[] }) {
+export interface FillActions {
+  disabled: boolean;
+  onCorrect: (fill: FillView) => void;
+  onVoid: (fill: FillView) => void;
+}
+
+export function FillTable({ fills, actions }: { fills: FillView[]; actions?: FillActions }) {
   return (
     <Table label="Executions">
       <thead>
@@ -21,6 +29,7 @@ export function FillTable({ fills }: { fills: FillView[] }) {
           {['Time', 'Side', 'Shares', 'Price', 'Commission', 'Source'].map((name) => (
             <Th key={name}>{name}</Th>
           ))}
+          {actions && <Th>Change</Th>}
         </tr>
       </thead>
       <tbody>
@@ -34,10 +43,10 @@ export function FillTable({ fills }: { fills: FillView[] }) {
               <Value now={f.quantity} was={f.original.quantity} />
             </Td>
             <Td>
-              <Value now={f.price} was={f.original.price} />
+              <Value now={money(f.price)} was={money(f.original.price)} />
             </Td>
             <Td>
-              <Value now={f.commission} was={f.original.commission} />
+              <Value now={money(f.commission)} was={money(f.original.commission)} />
             </Td>
             <Td>
               {f.source === 'manual' ? <Badge>Manual</Badge> : 'Synced'}
@@ -47,6 +56,30 @@ export function FillTable({ fills }: { fills: FillView[] }) {
                 </span>
               ))}
             </Td>
+            {actions && (
+              <Td>
+                <div className="flex gap-2">
+                  <Button
+                    data-testid="fill-correct"
+                    aria-label={`Correct ${f.side} of ${f.quantity} at ${f.price}`}
+                    disabled={actions.disabled}
+                    onClick={() => actions.onCorrect(f)}
+                  >
+                    Correct
+                  </Button>
+                  {f.source === 'manual' && (
+                    <Button
+                      data-testid="fill-void"
+                      aria-label={`Void ${f.side} of ${f.quantity} at ${f.price}`}
+                      disabled={actions.disabled}
+                      onClick={() => actions.onVoid(f)}
+                    >
+                      Void
+                    </Button>
+                  )}
+                </div>
+              </Td>
+            )}
           </tr>
         ))}
       </tbody>

@@ -1,6 +1,6 @@
 /** A stand-in for the app's API in screen tests. All data here is made up. */
 import { vi } from 'vitest';
-import type { FillView, Setup, Tranche, TradeDetail } from '@/types';
+import type { FillView, Setup, Status, Totals, Tranche, TradeDetail } from '@/types';
 
 type Reply = [status: number, body?: unknown];
 type Replies = Record<string, Reply | Reply[]>;
@@ -91,12 +91,46 @@ export const trade = (over: Partial<TradeDetail> = {}): TradeDetail => ({
   risk: null,
   r: null,
   pnlPercent: '0.04',
+  cost: '500.00',
+  netPercent: '0.036',
+  notes: '',
   result: 'win',
   error: null,
   conflict: null,
   voidReason: null,
-  notes: '',
   tranches: [tranche()],
   fills: [fill()],
+  ...over,
+});
+
+export const totals = (over: Partial<Totals> = {}): Totals => ({
+  closed: 0,
+  net: '0.00',
+  winRate: null,
+  winLossRatio: null,
+  ...over,
+});
+
+/** The trade list as the server answers it. */
+export const listed = (items: unknown[] = [], over: Record<string, unknown> = {}) =>
+  [200, { items, notScored: [], totals: totals(), ...over }] as [number, unknown];
+
+export const status = (over: Partial<Status> = {}): Status => ({
+  connected: true,
+  lastSuccess: '2024-03-05T08:00:00+00:00',
+  lastFinished: '2024-03-05T08:00:00+00:00',
+  lastStarted: '2024-03-05T07:59:00+00:00',
+  periodFrom: '2024-03-01',
+  periodTo: '2024-03-04',
+  counts: { newFills: 2, cashItems: 0 },
+  lastError: null,
+  warnings: {
+    positions: [],
+    unassignedFees: [],
+    possibleDuplicates: [],
+    hiddenTrades: [],
+    skipped: [],
+    token: null,
+  },
   ...over,
 });

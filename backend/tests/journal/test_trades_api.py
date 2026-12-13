@@ -199,3 +199,57 @@ def test_only_a_choice_for_that_entry_settles_disagreeing_stops(api):
     correction = {"price": "40", "reason": "this one was right"}
     api.post(stops(shared, "stop-corrections"), json=correction)
     assert not flagged()
+
+
+def typed(api, symbol, side, price, day, quantity="10", commission="0"):
+    body = {
+        "broker": "test",
+        "account": "A1",
+        "symbol": symbol,
+        "side": side,
+        "quantity": quantity,
+        "price": price,
+        "commission": commission,
+        "executedAt": f"2024-03-{day:02}T15:00:00Z",
+    }
+    assert api.post("/api/fills", json=body).status_code == 201
+
+
+def round_trip(api, symbol, entry, exit_price, day, commission="0"):
+    typed(api, symbol, "buy", entry, day, commission=commission)
+    typed(api, symbol, "sell", exit_price, day + 1, commission=commission)
+
+
+def test_listed_trades_carry_cost_net_percent_and_notes(api):
+    """TRD-P0-015"""
+    round_trip(api, "AAA", "50", "55", 4, commission="1")
+    (item,) = api.get("/api/trades").json()["items"]
+    assert (item["cost"], item["netPercent"], item["notes"]) == ("500.00", "0.096", "")
+
+
+def test_totals_cover_the_closed_trades_listed(api):
+    """PERF-P0-003, TRD-P0-008"""
+    round_trip(api, "AAA", "10", "13", 4)  # +30
+    round_trip(api, "BBB", "10", "11", 6)  # +10
+    round_trip(api, "CCC", "10", "9", 8)  # -10
+    round_trip(api, "DDD", "10", "10", 11)  # break even
+    typed(api, "EEE", "buy", "10", 13)  # open: in no total
+    totals = api.get("/api/trades").json()["totals"]
+    # 2 wins and 1 loss; average winner 20 against average loser 10
+    assert totals == {"closed": 4, "net": "30.00", "winRate": "0.6667", "winLossRatio": "2"}
+    filtered = api.get("/api/trades", params={"symbol": "BBB"}).json()["totals"]
+    assert filtered == {"closed": 1, "net": "10.00", "winRate": "1", "winLossRatio": None}
+
+
+def test_totals_with_nothing_to_count(api):
+    totals = api.get("/api/trades").json()["totals"]
+    assert totals == {"closed": 0, "net": "0.00", "winRate": None, "winLossRatio": None}
+
+
+def test_a_voided_trade_is_in_no_total(api):
+    """TRD-P0-013"""
+    round_trip(api, "AAA", "10", "13", 4)
+    (item,) = api.get("/api/trades").json()["items"]
+    api.post(f"/api/trades/{item['id']}/void", json={"reason": "typed twice"})
+    listed = api.get("/api/trades", params={"status": "voided"}).json()
+    assert len(listed["items"]) == 1 and listed["totals"]["closed"] == 0

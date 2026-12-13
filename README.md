@@ -33,15 +33,19 @@ Browsers share cookies between all ports of one address, so any other web server
 `127.0.0.1` receives this app's session cookie when you visit it. Run only servers you trust there.
 
 ## Using the journal
-- **Trades**: every trade, newest first. Filter by status, ticker, entry date, direction or setup.
+- **Trades**: every trade, newest first, with entry, exit, cost, net result and note. Filter by status,
+  ticker, entry date, direction or setup. Above the table: net profit, win rate and win/loss ratio of
+  the closed trades listed.
 - **One trade**: results, each entry and add with its stops, and all executions. Choose a setup or
   "no plan", write notes, and record or move stops. A trade shows "Needs review" until it has a setup
   (or "no plan") and a stop for every entry; until then it counts in no R figure.
+- **By hand**: add an execution the broker missed, correct any execution (what was received stays
+  visible), or void a typed execution or a whole trade. Voiding cannot be undone.
 - **Setups**: your own list. Retire a setup you no longer trade; past trades keep it.
+- **Sync**: the last IBKR sync, anything that needs a look, and "Sync now".
 
 "Correct original" fixes a stop that was typed wrongly. To record that you moved a stop, use "Move
-stop". Dates and times are US Eastern. Typing, correcting and voiding executions, and the sync status,
-are not on screen yet.
+stop". Dates and times are US Eastern.
 
 ## Interactive Brokers sync
 You need an activity Flex query (trades at execution level, open positions, cash transactions, borrow fee
@@ -59,8 +63,8 @@ Set `IBKR_KEYCHAIN_ACCOUNT` in `.env` to the same Keychain account. While `scrip
 at start, daily and on request. Only the real copy contacts IBKR; the development copy uses a made-up
 broker. `reprocess` rebuilds from the stored reports.
 
-If you type a trade in and the sync brings it too, the status lists it; void your manual fill and its stop
-moves to the synced one.
+If you type a trade in and the sync brings it too, the Sync screen lists it; void your typed execution
+and its stop moves to the synced one.
 
 ## API
 Every route needs a signed-in session. Money, prices and quantities are sent and returned as text.

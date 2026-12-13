@@ -5,25 +5,35 @@
 /* light and dark colours; both meet WCAG AA contrast for text */
 :root {
   color-scheme: light;
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f5f7fa;
+  --foreground: #141a26;
   --card: #ffffff;
-  --card-foreground: #171717;
-  --muted-foreground: #525252;
-  --border: #d4d4d4;
-  --input: #737373;
+  --card-foreground: #141a26;
+  --muted-foreground: #4b5567;
+  --border: #d5dae3;
+  --input: #6b7280;
   --destructive: #b91c1c;
+  --accent: #1d4ed8;
+  --accent-foreground: #ffffff;
+  --gain: #166534;
+  --loss: #b91c1c;
+  --open: #92400e;
 }
 .dark {
   color-scheme: dark;
-  --background: #0a0a0a;
-  --foreground: #fafafa;
-  --card: #171717;
-  --card-foreground: #fafafa;
-  --muted-foreground: #a3a3a3;
-  --border: #404040;
-  --input: #8a8a8a;
-  --destructive: #f87171;
+  --background: #0d111c;
+  --foreground: #e6eaf2;
+  --card: #151c2c;
+  --card-foreground: #e6eaf2;
+  --muted-foreground: #9ca6bb;
+  --border: #2a3448;
+  --input: #7f8aa3;
+  --destructive: #fca5a5;
+  --accent: #93c5fd;
+  --accent-foreground: #0d111c;
+  --gain: #4ade80;
+  --loss: #fca5a5;
+  --open: #fbbf24;
 }
 @theme inline {
   --color-background: var(--background);
@@ -34,6 +44,11 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-destructive: var(--destructive);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-gain: var(--gain);
+  --color-loss: var(--loss);
+  --color-open: var(--open);
 }
 @layer base {
   *,

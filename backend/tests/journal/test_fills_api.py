@@ -99,3 +99,60 @@ def test_an_adjustment_keeps_the_original_and_changes_results(api, synced):
 def test_another_user_cannot_adjust_it(api, other_api, synced):
     url = f"/api/fills/{synced}/adjustments"
     assert other_api.post(url, json={"price": "1", "reason": "x"}).status_code == 404
+
+
+def test_adding_a_fill_says_which_trade_holds_it(api):
+    """TRD-P0-012: a fill that closes one trade and opens another names the new one."""
+
+    def post(side, quantity, price, day, **more):
+        payload = {
+            "broker": "test",
+            "account": "A1",
+            "symbol": "FLIP",
+            "side": side,
+            "quantity": quantity,
+            "price": price,
+            "executedAt": f"2024-03-{day:02}T15:00:00Z",
+            **more,
+        }
+        response = api.post("/api/fills", json=payload)
+        assert response.status_code == 201, response.text
+        return response.json()["tradeId"]
+
+    first = post("buy", "10", "5", 4)
+    assert post("sell", "5", "6", 5) == first
+    second = post("sell", "8", "6", 6, confirmSplit=True)
+    assert second != first
+    assert api.get(f"/api/trades/{second}").json()["direction"] == "short"
+
+
+def _typed(**over):
+    return {
+        "broker": "test",
+        "account": "A1",
+        "symbol": "TWICE",
+        "side": "buy",
+        "quantity": "10",
+        "price": "5",
+        "executedAt": "2024-03-04T15:00:00Z",
+    } | over
+
+
+def test_the_same_execution_typed_twice_needs_confirmation(api):
+    """TRD-P0-012: a lost answer and a retry must not double the trade."""
+    assert api.post("/api/fills", json=_typed()).status_code == 201
+    again = api.post("/api/fills", json=_typed())
+    assert again.status_code == 409 and again.json()["detail"]["code"] == "duplicate"
+    assert "already typed" in again.json()["detail"]["message"]
+    assert api.post("/api/fills", json=_typed(price="6")).status_code == 201
+    assert api.post("/api/fills", json=_typed(confirmDuplicate=True)).status_code == 201
+
+
+def test_a_split_of_an_earlier_execution_says_which(api):
+    assert api.post("/api/fills", json=_typed()).status_code == 201
+    later = _typed(side="sell", executedAt="2024-03-06T15:00:00Z")
+    assert api.post("/api/fills", json=later).status_code == 201
+    between = _typed(side="sell", quantity="5", executedAt="2024-03-05T15:00:00Z")
+    refused = api.post("/api/fills", json=between).json()["detail"]
+    assert refused["code"] == "split"
+    assert "2024-03-06" in refused["message"] and "sell of 10" in refused["message"]

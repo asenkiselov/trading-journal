@@ -17,6 +17,5 @@ export function percent(ratio: string | null) {
 }
 
 export const RESULTS = { open: 'Open', win: 'Win', loss: 'Loss', be: 'Break even' } as const;
-export const STATUSES = { open: 'Open', closed: 'Closed', voided: 'Voided' } as const;
 export const DIRECTIONS = { long: 'Long', short: 'Short' } as const;
 export const trancheName = (index: number) => (index === 0 ? 'Entry' : `Add ${index}`);

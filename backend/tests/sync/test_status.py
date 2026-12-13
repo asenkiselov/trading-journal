@@ -78,6 +78,8 @@ def test_a_manual_copy_of_a_synced_fill_is_pointed_out(db, ann, ingest):
     warnings = check(db, ann)["warnings"]
     (duplicate,) = warnings["possibleDuplicates"]
     assert duplicate["symbol"] == "AAA"
+    assert (duplicate["side"], duplicate["quantity"], duplicate["price"]) == ("buy", "10", "5")
+    assert duplicate["executedAt"].startswith("2024-03-04")
     assert warnings["positions"][0]["app"] == "20"
 
 
@@ -117,6 +119,8 @@ def test_the_last_success_and_the_last_error(db, ann, connection):
     found = check(db, ann)
     assert found["lastSuccess"].startswith("2024-03-04") and found["periodTo"] == "2024-03-04"
     assert found["counts"] == {"newFills": 2} and "1012" in found["lastError"]
+    # the failed one finished later, and it is the latest that finished
+    assert found["lastFinished"].startswith("2024-03-04T09")
     assert found["warnings"]["token"] == {"rejected": True}
     assert found["warnings"]["skipped"] == ["AAA: something was not stored"]
 
@@ -164,3 +168,26 @@ def test_a_fill_typed_as_one_and_reported_in_parts_is_pointed_out(db, ann, inges
     ingest(day(trades=parts, positions=[position("AAA", "300")]))
     (duplicate,) = check(db, ann)["warnings"]["possibleDuplicates"]
     assert len(duplicate["syncedFillIds"]) == 3
+
+
+def test_an_interrupted_run_is_not_the_latest_finished_one(db, ann, connection):
+    started = datetime(2024, 3, 4, 8, tzinfo=UTC)
+    common = {"owner_id": ann.id, "connection_id": connection.id}
+    db.add_all(
+        [
+            SyncRun(
+                **common,
+                started_at=started,
+                finished_at=started + timedelta(minutes=1),
+                status="ok",
+                period_from=date(2024, 3, 1),
+                period_to=date(2024, 3, 4),
+                counts={},
+            ),
+            SyncRun(**common, started_at=started + timedelta(hours=1), status="failed"),
+        ]
+    )
+    db.commit()
+    found = check(db, ann)
+    assert found["lastFinished"].startswith("2024-03-04T08:01")
+    assert found["lastStarted"].startswith("2024-03-04T08:00")

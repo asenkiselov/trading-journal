@@ -58,6 +58,7 @@ class TradeResult:
     open_quantity: Decimal
     avg_entry: Decimal
     avg_exit: Decimal | None
+    cost: Decimal  # what the entries were bought or sold for
     gross: Decimal
     fees: Decimal
     net: Decimal
@@ -182,6 +183,7 @@ def evaluate(trade, stops, *, has_setup=False, no_plan=False, conflict=False, bo
         quantity=quantity,
         open_quantity=trade.open_quantity,
         avg_entry=value / quantity,
+        cost=value,
         avg_exit=sum((m.quantity * m.exit_price for m in exits), ZERO) / exited if exited else None,
         gross=gross,
         fees=fees,

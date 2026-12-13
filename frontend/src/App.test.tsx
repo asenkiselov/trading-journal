@@ -45,7 +45,14 @@ function server(replies: Record<string, Reply>) {
 
 const signedOut: Reply = [200, { username: null }];
 const signedIn: Reply = [200, { username: 'ann' }];
-const trades: Reply = [200, { items: [], notScored: [] }];
+const trades: Reply = [
+  200,
+  {
+    items: [],
+    notScored: [],
+    totals: { closed: 0, net: '0.00', winRate: null, winLossRatio: null },
+  },
+];
 const lists = { 'GET /api/trades': trades, 'GET /api/setups': [200, { items: [] }] as Reply };
 const input = (id: string) => screen.getByTestId(id) as HTMLInputElement;
 
@@ -212,6 +219,7 @@ test('an earlier error is gone after signing in', async () => {
     'fetch',
     vi.fn(async (path: string) => {
       if (calls++ === 0) throw new TypeError('offline');
+      if (path.startsWith('/api/sync')) return answer([404, {}]);
       return answer(path.startsWith('/api/trades') ? trades : signedIn);
     }),
   );

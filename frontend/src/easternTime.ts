@@ -10,7 +10,8 @@ const parts = new Intl.DateTimeFormat('en-US', {
   minute: '2-digit',
 });
 
-function wallClock(instant: Date) {
+/** "YYYY-MM-DDTHH:MM" in US Eastern, as a date and time box holds it. */
+export function wallClock(instant: Date) {
   const found = Object.fromEntries(parts.formatToParts(instant).map((p) => [p.type, p.value]));
   return `${found.year}-${found.month}-${found.day}T${found.hour}:${found.minute}`;
 }

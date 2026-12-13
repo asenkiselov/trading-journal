@@ -36,6 +36,9 @@ export interface TradeSummary {
   risk: string | null;
   r: string | null;
   pnlPercent: string;
+  cost: string;
+  netPercent: string;
+  notes: string;
   result: 'open' | 'win' | 'loss' | 'be';
   error: string | null;
   conflict: Conflict | null;
@@ -95,7 +98,6 @@ export interface FillView {
 }
 
 export interface TradeDetail extends TradeSummary {
-  notes: string;
   tranches: Tranche[];
   fills: FillView[];
 }
@@ -104,4 +106,45 @@ export interface Setup {
   id: string;
   name: string;
   retired: boolean;
+}
+
+export interface Totals {
+  closed: number;
+  net: string;
+  winRate: string | null;
+  winLossRatio: string | null;
+}
+
+export interface Status {
+  connected: boolean;
+  lastSuccess: string | null;
+  lastFinished: string | null;
+  /** when the latest finished sync began */
+  lastStarted: string | null;
+  periodFrom: string | null;
+  periodTo: string | null;
+  counts: Record<string, number> | null;
+  lastError: string | null;
+  warnings: {
+    positions: { account: string; symbol: string; app: string; broker: string; date: string }[];
+    unassignedFees: { account: string; symbol: string; date: string; amount: string }[];
+    possibleDuplicates: {
+      manualFillId: string;
+      syncedFillIds: string[];
+      symbol: string;
+      side: 'buy' | 'sell';
+      quantity: string;
+      price: string;
+      executedAt: string;
+    }[];
+    hiddenTrades: {
+      symbol: string;
+      account: string;
+      notes: string;
+      setup: string | null;
+      stops: string[];
+    }[];
+    skipped: string[];
+    token: { rejected?: boolean; daysLeft?: number } | null;
+  };
 }

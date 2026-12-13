@@ -1,42 +1,93 @@
+import { useState } from 'react';
+import { Amount } from '@/Amount';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Table, Td, Th } from '@/components/ui/table';
 import { easternTime } from '@/easternTime';
-import { DIRECTIONS, RESULTS, shown, STATUSES } from '@/format';
+import { percent, shown } from '@/format';
+import { money } from '@/money';
 import { type Filters, query, tradeHref, tradesHref } from '@/routes';
-import type { FillView, Setup, TradeSummary } from '@/types';
+import { needsLook } from '@/sync/needsLook';
+import { SyncNow } from '@/sync/SyncNow';
+import type { FillView, Setup, Status, Totals as Figures, TradeSummary } from '@/types';
 import { useLoad } from '@/useLoad';
+import { FillDialog } from './FillDialog';
+import { ResultLabel, SideLabel } from './Labels';
+import { Totals } from './Totals';
 import { TradeFilters } from './TradeFilters';
 
 interface Listed {
   items: TradeSummary[];
   notScored: FillView[];
+  totals: Figures;
 }
 
 const COLUMNS = [
-  'Ticker',
-  'Direction',
-  'Status',
-  'Entered',
-  'Exited',
-  'Shares',
-  'Net',
-  'R',
   'Result',
+  'Side',
+  'Ticker',
+  'Entered',
+  'Entry',
+  'Shares',
+  'Exited',
+  'Exit',
+  'Cost',
+  'Net',
+  'Net %',
+  'R',
   'Setup',
+  'Note',
 ];
 
 export function TradeList({ filters }: { filters: Filters }) {
-  const { data, error } = useLoad<Listed>(`/api/trades${query(filters)}`);
+  const { data, error, reload } = useLoad<Listed>(`/api/trades${query(filters)}`);
+  const [adding, setAdding] = useState(false);
+  const sync = useLoad<Status>('/api/sync/status');
   const loaded = useLoad<{ items: Setup[] }>('/api/setups');
   const setups = loaded.data?.items ?? [];
   const filtered = query(filters) !== '';
 
   return (
     <section aria-labelledby="trades-heading">
-      <h2 id="trades-heading" className="mb-3 text-lg font-semibold">
-        Trades
-      </h2>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="trades-heading" className="text-lg font-semibold">
+          Trades
+        </h2>
+        <div className="flex gap-2">
+          {sync.data?.connected && (
+            <SyncNow
+              onDone={() => {
+                void reload();
+                void sync.reload();
+              }}
+            />
+          )}
+          <Button
+            data-testid="fill-add"
+            disabled={!!data && !!error}
+            onClick={() => setAdding(true)}
+          >
+            Add execution
+          </Button>
+        </div>
+      </div>
+      {sync.data && needsLook(sync.data) && (
+        <p
+          data-testid="trade-sync-notice"
+          className="border-open mb-3 rounded-md border p-2 text-sm"
+        >
+          Something needs a look after the last sync.{' '}
+          <a href="#/sync" className="underline">
+            Open Sync
+          </a>
+        </p>
+      )}
+      {sync.error && (
+        <p data-testid="trade-sync-error" className="text-muted-foreground mb-3 text-sm">
+          The sync status could not be loaded.
+        </p>
+      )}
       <TradeFilters filters={filters} setups={setups} />
       {loaded.error && (
         <p role="alert" data-testid="trade-filter-error" className="text-destructive mb-3">
@@ -65,8 +116,23 @@ export function TradeList({ filters }: { filters: Filters }) {
           </p>
         </Card>
       )}
-      {data && data.items.length > 0 && <Trades items={data.items} />}
+      {data && data.items.length > 0 && (
+        <>
+          <Totals totals={data.totals} />
+          <Trades items={data.items} />
+        </>
+      )}
       {data && data.notScored.length > 0 && <NotScored fills={data.notScored} />}
+      {adding && (
+        <FillDialog
+          open
+          onClose={() => setAdding(false)}
+          onSubmit={async ({ tradeId }) => {
+            if (tradeId) location.hash = tradeHref(tradeId);
+            else await reload();
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -90,22 +156,44 @@ function Trades({ items }: { items: TradeSummary[] }) {
           {items.map((t) => (
             <tr key={t.id} data-testid="trade-list-row" data-id={t.id}>
               <Td>
-                <a href={tradeHref(t.id)} data-testid="trade-list-open" className="underline">
+                <ResultLabel trade={t} />
+              </Td>
+              <Td>
+                <SideLabel direction={t.direction} />
+              </Td>
+              <Td>
+                <a
+                  href={tradeHref(t.id)}
+                  data-testid="trade-list-open"
+                  className="text-accent font-semibold underline"
+                >
                   {t.symbol}
                 </a>
-              </Td>
-              <Td>{DIRECTIONS[t.direction]}</Td>
-              <Td>
-                {STATUSES[t.status]}
-                {t.needsReview && <Badge className="ml-2">Needs review</Badge>}
+                {t.needsReview && (
+                  <Badge tone="open" className="ml-2">
+                    Needs review
+                  </Badge>
+                )}
               </Td>
               <Td>{t.entryDate}</Td>
-              <Td>{shown(t.exitDate)}</Td>
+              <Td>{money(t.avgEntry)}</Td>
               <Td>{t.quantity}</Td>
-              <Td>{t.net}</Td>
-              <Td>{shown(t.r)}</Td>
-              <Td>{RESULTS[t.result]}</Td>
+              <Td>{shown(t.exitDate)}</Td>
+              <Td>{money(t.avgExit)}</Td>
+              <Td>{money(t.cost)}</Td>
+              <Td>
+                <Amount value={t.net} />
+              </Td>
+              <Td>
+                <Amount value={t.netPercent} text={percent(t.netPercent)} />
+              </Td>
+              <Td>
+                <Amount value={t.r} text={shown(t.r)} />
+              </Td>
               <Td>{t.setup?.name ?? (t.noPlan ? 'No plan' : shown(null))}</Td>
+              <Td className="max-w-48 truncate" title={t.notes || undefined}>
+                {shown(t.notes)}
+              </Td>
             </tr>
           ))}
         </tbody>
@@ -136,7 +224,7 @@ function NotScored({ fills }: { fills: FillView[] }) {
               <Td>{f.instrumentType}</Td>
               <Td>{f.side}</Td>
               <Td>{f.quantity}</Td>
-              <Td>{f.price}</Td>
+              <Td>{money(f.price)}</Td>
               <Td>{easternTime(f.executedAt)}</Td>
             </tr>
           ))}

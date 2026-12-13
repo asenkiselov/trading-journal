@@ -38,7 +38,7 @@ def list_trades(
 ):
     store.lock(db, owner.id, shared=True)
     journal = views.Journal(db, owner.id)
-    items = []
+    items, closed = [], []
     for row in journal.rows():
         trade, result, _, _ = journal.evaluate(row)
         item = journal.summary(row, trade, result)
@@ -59,10 +59,13 @@ def list_trades(
         )
         if wanted:
             items.append((trade.opened_at, item))
+            if item["status"] == "closed":
+                closed.append(result)
     items.sort(key=lambda pair: (pair[0], pair[1]["id"]), reverse=True)
     return {
         "items": [item for _, item in items],
         "notScored": [journal.fill_view(f.id) for f in journal.not_scored],
+        "totals": views.totals(closed),
     }
 
 

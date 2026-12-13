@@ -18,9 +18,11 @@ const storedIn = (trade: TradeDetail) => ({
 /** What only the user knows. Only fields the user changed are sent. */
 export function CompleteTrade({
   trade,
+  stale,
   onSaved,
 }: {
   trade: TradeDetail;
+  stale?: boolean;
   onSaved: (trade: TradeDetail) => void;
 }) {
   const loaded = useLoad<{ items: Setup[] }>('/api/setups');
@@ -101,7 +103,7 @@ export function CompleteTrade({
               <Button
                 type="button"
                 data-testid="complete-keep-setup"
-                disabled={sending}
+                disabled={sending || stale}
                 onClick={() => change({ setupId: now.setupId || null })}
               >
                 Keep the setup shown above
@@ -142,7 +144,7 @@ export function CompleteTrade({
               <Button
                 type="button"
                 data-testid="complete-keep-notes"
-                disabled={sending}
+                disabled={sending || stale}
                 onClick={() => change({ notes: now.notes })}
               >
                 Keep the notes in the box
@@ -155,7 +157,7 @@ export function CompleteTrade({
             {error}
           </p>
         )}
-        <Button type="submit" data-testid="complete-save" disabled={sending}>
+        <Button type="submit" data-testid="complete-save" disabled={sending || stale}>
           Save
         </Button>
         {Object.keys(edits).length > 0 && (

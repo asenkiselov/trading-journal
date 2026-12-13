@@ -79,11 +79,27 @@ def _hidden(db, owner_id, journal):
     return found
 
 
+def _duplicate(journal, manual, copies):
+    """The typed fill as it counts, so the user can judge it."""
+    fill = journal.fills[manual.id]
+    return {
+        "manualFillId": str(manual.id),
+        "syncedFillIds": [str(r.id) for r in copies],
+        "symbol": manual.symbol,
+        "side": manual.side,
+        "quantity": views.number(fill.quantity),
+        "price": views.number(fill.price),
+        "executedAt": fill.executed_at.isoformat(),
+    }
+
+
 def status(db, owner_id, today):
     connection = db.scalar(store.owned(ConnectionRow, owner_id))
     runs = store.owned(SyncRun, owner_id).order_by(SyncRun.started_at.desc())
     last = db.scalar(runs.where(SyncRun.status != "running").limit(1))
     good = db.scalar(runs.where(SyncRun.status == "ok").limit(1))
+    # a run cut off by a crash has no finish time and is not an answer to anything
+    finished = db.scalar(runs.where(SyncRun.finished_at.is_not(None)).limit(1))
     journal = views.Journal(db, owner_id)
     fees = [
         results.BorrowFee(r.broker, r.account, r.symbol, r.fee_date, r.amount)
@@ -98,6 +114,8 @@ def status(db, owner_id, today):
         "periodTo": good.period_to.isoformat() if good else None,
         "counts": good.counts if good else None,
         "lastError": last.error if last and last.status == "failed" else None,
+        "lastFinished": finished.finished_at.isoformat() if finished else None,
+        "lastStarted": finished.started_at.isoformat() if finished else None,
         "warnings": {
             "positions": position_differences(db, owner_id, journal),
             "unassignedFees": [
@@ -110,11 +128,7 @@ def status(db, owner_id, today):
                 for f in unassigned
             ],
             "possibleDuplicates": [
-                {
-                    "manualFillId": str(manual.id),
-                    "syncedFillIds": [str(r.id) for r in copies],
-                    "symbol": manual.symbol,
-                }
+                _duplicate(journal, manual, copies)
                 for manual, copies in store.duplicates(journal.records.values(), journal.fills)
             ],
             "hiddenTrades": _hidden(db, owner_id, journal),

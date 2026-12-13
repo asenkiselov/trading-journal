@@ -74,11 +74,12 @@ def set_connection(body: Connection, db: Db, owner: Owner):
 
 @router.post("/sync", status_code=202)
 def request_sync(db: Db, owner: Owner):
-    """The worker sees the request and syncs."""
+    """The worker sees the request and syncs. A sync started from `at` on answers it."""
     store.lock(db, owner.id)
-    _required(db, owner.id).requested_at = now()
+    moment = now()
+    _required(db, owner.id).requested_at = moment
     db.commit()
-    return {"requested": True}
+    return {"requested": True, "at": moment.isoformat()}
 
 
 @router.get("/sync/status")
