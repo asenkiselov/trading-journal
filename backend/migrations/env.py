@@ -4,6 +4,7 @@ from app.db import make_engine
 from app.journal import models as journal_models  # noqa: F401 - registers the tables
 from app.models import Base
 from app.settings import Settings
+from app.sync import models as sync_models  # noqa: F401 - registers the tables
 
 settings = context.config.attributes.get("settings") or Settings.load()
 with make_engine(settings).connect() as connection:

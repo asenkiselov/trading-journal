@@ -20,7 +20,7 @@ def repo(tmp_path):
         )
 
     (tmp_path / "scripts").mkdir()
-    for name in ("real.sh", "user.sh", "guard.sh"):
+    for name in ("real.sh", "user.sh", "sync.sh", "guard.sh"):
         if (SCRIPTS / name).exists():
             shutil.copy(SCRIPTS / name, tmp_path / "scripts" / name)
     git("init", "-b", "main")
@@ -119,3 +119,23 @@ def test_start_up_leaves_typed_input_for_the_command(tmp_path):
         timeout=30,
     )
     assert result.stdout.strip().splitlines()[-1] == "got=typed", result.stderr
+
+
+def sync_script(root, *args):
+    return subprocess.run(
+        ["sh", "scripts/sync.sh", *args], cwd=root, capture_output=True, text=True, timeout=30
+    )
+
+
+def test_syncing_real_data_needs_a_clean_main_branch(repo):
+    root, _ = repo
+    (root / "new.txt").write_text("x")
+    result = sync_script(root, "real", "now")
+    assert result.returncode == 1 and "uncommitted" in result.stderr
+
+
+@pytest.mark.parametrize("args", [(), ("real",), ("prod", "now"), ("dev", "delete")])
+def test_sync_command_explains_how_to_use_it(repo, args):
+    root, _ = repo
+    result = sync_script(root, *args)
+    assert result.returncode == 2 and "Usage" in result.stderr

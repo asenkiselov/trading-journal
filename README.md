@@ -4,7 +4,7 @@ A self-hosted trading journal for stocks and ETFs: trades built from broker fill
 your own risk rules, and research uploaded by AI agents. Interactive Brokers is the first broker.
 
 **Status: early work.** Trades and results can be worked out through the API; there are no trade
-screens yet.
+screens yet. Fills can come from Interactive Brokers or be added by hand.
 
 ## Development
 Requirements: macOS or Linux, `uv`, Node 24, and Docker (Colima works).
@@ -32,6 +32,25 @@ everywhere. Five wrong passwords in a row lock the account for five minutes.
 Browsers share cookies between all ports of one address, so any other web server running on
 `127.0.0.1` receives this app's session cookie when you visit it. Run only servers you trust there.
 
+## Interactive Brokers sync
+You need an activity Flex query (trades at execution level, open positions, cash transactions, borrow fee
+details, net asset value, conversion rates; one statement per day) and a Flex Web Service token. Both only
+read your account.
+
+```
+security add-generic-password -a <keychain account> -s trading-journal-ibkr-flex -w   # asks for the token
+scripts/sync.sh real setup     # query ID, token expiry, first day of history
+scripts/sync.sh real now
+scripts/sync.sh real status
+```
+
+Set `IBKR_KEYCHAIN_ACCOUNT` in `.env` to the same Keychain account. While `scripts/real.sh` runs, it syncs
+at start, daily and on request. Only the real copy contacts IBKR; the development copy uses a made-up
+broker. `reprocess` rebuilds from the stored reports.
+
+If you type a trade in and the sync brings it too, the status lists it; void your manual fill and its stop
+moves to the synced one.
+
 ## API
 Every route needs a signed-in session. Money, prices and quantities are sent and returned as text.
 
@@ -43,7 +62,10 @@ Every route needs a signed-in session. Money, prices and quantities are sent and
 | `POST /api/tranches/{id}/stops` | Record the original stop, then each move |
 | `POST /api/tranches/{id}/stop-corrections` | Correct an original stop, with a reason |
 | `POST /api/fills`, `POST /api/fills/{id}/adjustments` | Add a fill by hand; correct one without changing it |
+| `POST /api/fills/{id}/void` | Set aside a fill added by hand |
 | `GET/POST/PATCH/DELETE /api/setups` | Your list of setups |
+| `GET/PUT /api/connections/ibkr` | Query ID and dates; never the token |
+| `POST /api/sync`, `GET /api/sync/status` | Ask for a sync; see the last one and its warnings |
 
 A trade runs from the first fill until the position is flat. Fills of one order form the entry or one
 add, and exits close the oldest shares first. R is shown only for closed trades that have a setup (or

@@ -8,6 +8,7 @@ from app import auth
 from app.db import database_is_up, make_engine
 from app.journal import fills_api, setups_api, trades_api
 from app.settings import Settings
+from app.sync import api as sync_api
 
 # the screens load nothing from other sites
 CONTENT_SECURITY_POLICY = (
@@ -64,8 +65,8 @@ def create_app(settings=None):
         return JSONResponse({"detail": problems}, 422)
 
     app.include_router(auth.router)
-    for journal_api in (trades_api, setups_api, fills_api):
-        app.include_router(journal_api.router)
+    for api in (trades_api, setups_api, fills_api, sync_api):
+        app.include_router(api.router)
 
     @app.get("/api/health")
     def health(response: Response, up: bool = Depends(database_is_up)):

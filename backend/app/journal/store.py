@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from sqlalchemy import func, select
 
-from app.journal.grouping import Fill
+from app.journal.grouping import Fill, trade_date
 from app.journal.models import FillAdjustment, FillRecord, StopEvent
 from app.journal.results import Stop
 
@@ -62,7 +62,8 @@ def as_fill(record, adjustments=()):
         order_ref=record.order_ref,
         **values,
     )
-    return replace(fill, voided=record.voided_at is not None)
+    voided = record.voided_at is not None or record.cancelled_at is not None
+    return replace(fill, voided=voided)
 
 
 def load_fills(db, owner_id, position=None):
@@ -82,3 +83,39 @@ def stop_history(db, owner_id):
 
 def as_stop(event):
     return Stop(event.kind, event.price, event.effective_at, event.confirmed, event.estimated)
+
+
+def duplicates(records, fills):
+    """[(manual record, synced records)] that look like one execution entered twice.
+
+    The broker may report in several parts what was typed as one. `fills` maps a record's
+    id to the fill as it counts, adjustments included.
+    """
+
+    def day_of(record):
+        fill = fills[record.id]
+        return (*position_of(record), fill.side, trade_date(fill.executed_at))
+
+    live = [r for r in records if not fills[r.id].voided]
+    live.sort(key=lambda r: (fills[r.id].executed_at, r.execution_ref))
+    synced = {}
+    for record in live:
+        if record.source == "synced":
+            synced.setdefault(day_of(record), []).append(record)
+    pairs = []
+    for record in live:
+        if record.source != "manual":
+            continue
+        candidates = synced.get(day_of(record), [])
+        orders = {}
+        for other in candidates:
+            orders.setdefault(other.order_ref, []).append(other)
+        # one execution of that size, else one order, else everything that day
+        groups = [[c] for c in candidates] + list(orders.values()) + [candidates]
+        wanted = fills[record.id].quantity
+        for group in groups:
+            if group and sum(fills[c.id].quantity for c in group) == wanted:
+                pairs.append((record, list(group)))
+                synced[day_of(record)] = [c for c in candidates if c not in group]
+                break
+    return pairs

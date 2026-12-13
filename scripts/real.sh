@@ -15,5 +15,10 @@ data_folder real
 (cd "$ROOT/frontend" && npm ci --silent && npm run build)
 cd "$ROOT/backend"
 uv run --frozen alembic upgrade head
+# syncs with the broker at start, daily and on request
+uv run --frozen python -m app.sync.worker &
+WORKER=$!
+trap 'kill "$WORKER" 2>/dev/null || true' EXIT INT TERM
+
 echo "Open http://127.0.0.1:8400"
-exec uv run --frozen python -m app
+uv run --frozen python -m app

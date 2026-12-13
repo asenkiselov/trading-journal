@@ -16,6 +16,15 @@ from app.models import now
 router = APIRouter(prefix="/api")
 
 
+def _trade(db, owner_id, trade_id):
+    """The journal and the trade row; one whose fills no longer count is not found."""
+    row = fetch(db, TradeRow, owner_id, trade_id)
+    journal = views.Journal(db, owner_id)
+    if not journal.visible(row):
+        raise HTTPException(404, "Not found.")
+    return journal, row
+
+
 @router.get("/trades")
 def list_trades(
     db: Db,
@@ -60,14 +69,14 @@ def list_trades(
 @router.get("/trades/{trade_id}")
 def read_trade(trade_id: UUID, db: Db, owner: Owner):
     store.lock(db, owner.id, shared=True)
-    row = fetch(db, TradeRow, owner.id, trade_id)
-    return views.Journal(db, owner.id).detail(row)
+    journal, row = _trade(db, owner.id, trade_id)
+    return journal.detail(row)
 
 
 @router.patch("/trades/{trade_id}")
 def change_trade(trade_id: UUID, change: schemas.TradeChange, db: Db, owner: Owner):
     store.lock(db, owner.id)
-    row = fetch(db, TradeRow, owner.id, trade_id)
+    _, row = _trade(db, owner.id, trade_id)
     sent = change.model_fields_set
     conflict = dict(row.conflict or {})
     if "setup_id" in sent:
@@ -94,7 +103,7 @@ def change_trade(trade_id: UUID, change: schemas.TradeChange, db: Db, owner: Own
 @router.post("/trades/{trade_id}/void")
 def void_trade(trade_id: UUID, body: schemas.Void, db: Db, owner: Owner):
     store.lock(db, owner.id)
-    row = fetch(db, TradeRow, owner.id, trade_id)
+    _, row = _trade(db, owner.id, trade_id)
     position = store.position_of(row)
     if row.voided_at:
         raise HTTPException(409, "The trade is already voided.")
@@ -124,10 +133,10 @@ def _tranche(db, owner_id, tranche_id):
     row = fetch(db, TrancheRow, owner_id, tranche_id)
     if not row.trade_id:
         raise HTTPException(404, "Not found.")
-    trade_row = fetch(db, TradeRow, owner_id, row.trade_id)
+    journal, trade_row = _trade(db, owner_id, row.trade_id)
     if trade_row.voided_at:
         raise HTTPException(409, "The trade is voided.")
-    trade, _, events, ids = views.Journal(db, owner_id).evaluate(trade_row)
+    trade, _, events, ids = journal.evaluate(trade_row)
     key = next(k for k, row_id in ids.items() if row_id == row.id)
     tranche = next(t for t in trade.tranches if t.key == key)
     return trade_row, row, trade, tranche, events[key]

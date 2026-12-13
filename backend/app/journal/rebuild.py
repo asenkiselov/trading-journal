@@ -4,6 +4,8 @@ Trades and entries are recognised by the fills they hold, never by their order i
 time or by order numbers. The caller commits; a failure leaves everything as it was.
 """
 
+from datetime import UTC, datetime
+
 from sqlalchemy import update
 
 from app.journal.grouping import group
@@ -20,9 +22,11 @@ def rebuild(db, owner_id, broker, account, symbol):
     opened = {f.id: (f.executed_at, f.execution_ref) for f in fills}
 
     query = in_position(TradeRow, owner_id, position).where(TradeRow.voided_at.is_(None))
+    # a trade's first fill may have left this position, such as after a ticker change
+    last = (datetime.max.replace(tzinfo=UTC), "")
     old = sorted(
         db.scalars(query),
-        key=lambda r: (opened.get(r.opening_fill_id), r.opening_part, str(r.id)),
+        key=lambda r: (opened.get(r.opening_fill_id, last), r.opening_part, str(r.id)),
     )
     live = {row.id for row in old}
     tranche_rows = [
@@ -57,10 +61,25 @@ def rebuild(db, owner_id, broker, account, symbol):
     for index, row in merged:
         if index is not None:
             _carry(row, rows[index])
+    parked = {row.id for index, row in merged if index is None and _added_to(db, owner_id, row)}
+    tranche_rows = [t for t in tranche_rows if t.trade_id not in parked]
     _place_tranches(db, owner_id, position, trades, rows, tranche_rows)
     for _, row in merged:
-        db.delete(row)
+        if row.id not in parked:
+            db.delete(row)
     db.flush()
+
+
+def _added_to(db, owner_id, row):
+    """Has the user put anything on this trade that must not be lost?"""
+    if row.setup_id or row.notes or row.no_plan or row.conflict:
+        return True
+    query = (
+        owned(StopEvent, owner_id)
+        .join(TrancheRow, TrancheRow.id == StopEvent.tranche_id)
+        .where(TrancheRow.trade_id == row.id)
+    )
+    return db.scalars(query.limit(1)).first() is not None
 
 
 def _match_trades(old, held, trades, entered, every):
@@ -204,7 +223,7 @@ def _retire(db, owner_id, row, wanted, placed, trades, rows):
             trade_row
             for trade, trade_row in zip(trades, rows, strict=True)
             if set(row.fill_ids) & {str(i) for i in trade.fill_ids}
-        ]
+        ] or [r for r in rows if r.id == row.trade_id]  # else the trade it was part of
         if holding:
             _record(holding[0], "stops", _disagreement(None, {s.price for s in stops}))
         row.trade_id = None

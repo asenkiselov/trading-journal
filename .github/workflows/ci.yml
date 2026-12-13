@@ -42,7 +42,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
       - run: uv sync --frozen
         working-directory: backend
-      - run: uv run ruff check . ../scripts ../spikes && uv run ruff format --check .
+      - run: uv run ruff check . ../scripts && uv run ruff format --check .
         working-directory: backend
       - run: uv run alembic upgrade head && uv run pytest -q
         working-directory: backend
@@ -51,7 +51,7 @@ jobs:
           DB_NAME: journal_test
           DB_PASSWORD: ${{ env.CI_DB_PASSWORD }}
           DATA_DIR: ${{ runner.temp }}/data
-      - run: uv run --project backend --frozen pytest -q -p no:cacheprovider scripts spikes/flex_check
+      - run: uv run --project backend --frozen pytest -q -p no:cacheprovider scripts
 
   frontend:
     runs-on: ubuntu-latest

@@ -7,9 +7,10 @@ from fastapi import APIRouter, HTTPException
 from app.journal import schemas, store
 from app.journal.deps import Db, Owner, fetch
 from app.journal.grouping import group, trade_date
-from app.journal.models import FillAdjustment, FillRecord
+from app.journal.models import FillAdjustment, FillRecord, StopEvent, TrancheRow
 from app.journal.rebuild import rebuild
 from app.journal.views import number
+from app.models import now
 
 router = APIRouter(prefix="/api/fills")
 
@@ -53,6 +54,7 @@ def add_fill(body: schemas.NewFill, db: Db, owner: Owner):
         store.in_position(FillRecord, owner.id, position).where(
             FillRecord.source == "synced",
             FillRecord.voided_at.is_(None),
+            FillRecord.cancelled_at.is_(None),
             FillRecord.side == body.side,
             FillRecord.quantity == body.quantity,
         )
@@ -90,3 +92,42 @@ def adjust_fill(fill_id: uuid.UUID, body: schemas.Adjustment, db: Db, owner: Own
     rebuild(db, owner.id, *position)
     db.commit()
     return {"id": str(adjustment.id)}
+
+
+def _move_stops_to_synced_copy(db, owner_id, manual):
+    """A fill typed in and then synced: its stops belong to the synced one."""
+    records = {r.id: r for r in db.scalars(store.owned(FillRecord, owner_id))}
+    adjustments = store.adjustments_by_fill(db, owner_id)
+    fills = {i: store.as_fill(r, adjustments.get(i, ())) for i, r in records.items()}
+    found = store.duplicates(records.values(), fills)
+    twins = next((copies for m, copies in found if m.id == manual.id), [])
+    query = store.in_position(TrancheRow, owner_id, store.position_of(manual))
+    tranches = db.scalars(query).all()
+    mine = next((t for t in tranches if t.fill_ids == [str(manual.id)]), None)
+    ids = {str(r.id) for r in twins}
+    holding = [t for t in tranches if ids & set(t.fill_ids)]
+    if not mine or len(holding) != 1 or mine is holding[0]:
+        return  # rebuilding will say that a stop was left behind
+    theirs = holding[0]
+    events = store.owned(StopEvent, owner_id)
+    if db.scalars(events.where(StopEvent.tranche_id == theirs.id).limit(1)).first():
+        return  # the synced entry has stops of its own
+    for event in db.scalars(events.where(StopEvent.tranche_id == mine.id)):
+        event.tranche_id = theirs.id
+
+
+@router.post("/{fill_id}/void")
+def void_fill(fill_id: uuid.UUID, body: schemas.Void, db: Db, owner: Owner):
+    """For a fill typed by mistake or twice; the broker's fills cannot be voided."""
+    store.lock(db, owner.id)
+    record = fetch(db, FillRecord, owner.id, fill_id)
+    if record.source != "manual":
+        raise HTTPException(409, "Only a fill added by hand can be voided.")
+    if record.voided_at:
+        raise HTTPException(409, "The fill is already voided.")
+    _move_stops_to_synced_copy(db, owner.id, record)
+    record.voided_at, record.void_reason = now(), body.reason
+    db.flush()
+    rebuild(db, owner.id, *store.position_of(record))
+    db.commit()
+    return {"id": str(record.id)}

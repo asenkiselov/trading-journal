@@ -1,4 +1,7 @@
-"""Journal tables. Fills and stop events are never changed or deleted."""
+"""Journal tables. Stop events are never changed or deleted, nor are fills by the user.
+
+Only sync updates a fill, when the broker's report does, and it logs the change.
+"""
 
 import uuid
 from datetime import date, datetime
@@ -65,7 +68,7 @@ class FillRecord(Base):
     owner_id: Mapped[uuid.UUID] = _owner()
     broker: Mapped[str] = mapped_column(String(20))
     account: Mapped[str] = mapped_column(String(32))
-    symbol: Mapped[str] = mapped_column(String(20))
+    symbol: Mapped[str] = mapped_column(String(40))
     instrument_type: Mapped[str] = mapped_column(String(10))
     multiplier: Mapped[Decimal] = mapped_column(NUMBER, default=Decimal(1), server_default="1")
     side: Mapped[str] = mapped_column(String(4))
@@ -79,6 +82,11 @@ class FillRecord(Base):
     source: Mapped[str] = mapped_column(String(6))  # "synced" or "manual"
     voided_at: Mapped[datetime | None]
     void_trade_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    void_reason: Mapped[str | None] = mapped_column(String(500))
+    # set by sync: the broker's day, when its latest report was made, and a cancellation
+    report_day: Mapped[date | None]
+    reported_at: Mapped[datetime | None]
+    cancelled_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = _created()
 
 
@@ -109,9 +117,10 @@ class BorrowFeeRow(Base):
     owner_id: Mapped[uuid.UUID] = _owner()
     broker: Mapped[str] = mapped_column(String(20))
     account: Mapped[str] = mapped_column(String(32))
-    symbol: Mapped[str] = mapped_column(String(20))
+    symbol: Mapped[str] = mapped_column(String(40))
     fee_date: Mapped[date]
     amount: Mapped[Decimal] = mapped_column(NUMBER)
+    reported_at: Mapped[datetime | None]
 
 
 class TradeRow(Base):
@@ -133,7 +142,7 @@ class TradeRow(Base):
     owner_id: Mapped[uuid.UUID] = _owner()
     broker: Mapped[str] = mapped_column(String(20))
     account: Mapped[str] = mapped_column(String(32))
-    symbol: Mapped[str] = mapped_column(String(20))
+    symbol: Mapped[str] = mapped_column(String(40))
     direction: Mapped[str] = mapped_column(String(5))
     opening_fill_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("fills.id"))
     opening_part: Mapped[int]
@@ -163,7 +172,7 @@ class TrancheRow(Base):
     )
     broker: Mapped[str] = mapped_column(String(20))
     account: Mapped[str] = mapped_column(String(32))
-    symbol: Mapped[str] = mapped_column(String(20))
+    symbol: Mapped[str] = mapped_column(String(40))
     fill_ids: Mapped[list[str]] = mapped_column(JSON)
     position: Mapped[int]
 

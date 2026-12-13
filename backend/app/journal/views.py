@@ -52,7 +52,14 @@ class Journal:
         self.setups = {s.id: s for s in db.scalars(store.owned(Setup, owner_id))}
 
     def rows(self):
-        return list(self.db.scalars(store.owned(TradeRow, self.owner_id)))
+        query = store.owned(TradeRow, self.owner_id)
+        return [row for row in self.db.scalars(query) if self.visible(row)]
+
+    def visible(self, row):
+        """A trade whose fills no longer count is kept for the user's entries, not shown."""
+        return row.voided_at is not None or (row.opening_fill_id, row.opening_part) in (
+            self.by_opening
+        )
 
     def grouped(self, row):
         """The trade as worked out from its fills; a voided one from the fills it held."""
