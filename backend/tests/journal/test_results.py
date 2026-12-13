@@ -114,3 +114,34 @@ def test_the_correction_entered_last_wins_whatever_its_time():
     history = [stop(47), stop(46, "correction", 5), stop(45, "correction", 4)]
     r = one(long_trade(), [history], has_setup=True)
     assert r.tranches[0].original_stop == D(45)
+
+
+def assigned(fills, *fees):
+    trades = group(fills)[0]
+    shares, unassigned = assign_borrow_fees(trades, fees)
+    per_trade = {}
+    for (index, _), amount in shares.items():
+        opened = trades[index].opened_at
+        per_trade[opened] = per_trade.get(opened, D(0)) + amount
+    return [per_trade[k] for k in sorted(per_trade)], [f.fee_date.day for f in unassigned]
+
+
+def test_borrow_runs_on_until_the_buy_back_settles():
+    # sold on Monday 4 March, bought back on Friday the 8th, which settles after the weekend
+    short = [fill("sell", 10, 50, 0), fill("buy", 10, 45, 4)]
+    fees = [fee("1", day=n) for n in (1, 5, 6, 7)]
+    assert assigned(short, *fees) == ([D(4)], [])
+    assert assigned(short, fee("1", day=9)) == ([], [13])  # long after: not this short
+
+
+def test_an_open_short_takes_the_fee_before_one_just_closed():
+    fills = [fill("sell", 10, 50, 0), fill("buy", 10, 45, 4), fill("sell", 5, 45, 5)]
+    assert assigned(fills, fee("1", day=6)) == ([D(1)], [])
+    trades = group(fills)[0]
+    ((index, _),) = assign_borrow_fees(trades, [fee("1", day=6)])[0]
+    assert trades[index].is_open
+
+
+def test_a_bought_position_never_takes_a_borrow_fee():
+    long = [fill("buy", 10, 50, 0), fill("sell", 10, 45, 4)]
+    assert assigned(long, fee("1", day=5)) == ([], [9])

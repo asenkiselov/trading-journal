@@ -4,12 +4,14 @@ Pure and exact: values are rounded only for display.
 """
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 
 from app.journal.grouping import share, trade_date
 
 ZERO = Decimal(0)
+# shares stay borrowed until the buy-back settles: at most this long, over a long weekend
+SETTLEMENT = timedelta(days=4)
 CENT = Decimal("0.01")
 
 
@@ -202,19 +204,27 @@ def _held(tranche, day):
     return entered, entered - exited
 
 
+def _not_yet_settled(shorts, day):
+    """The short closed just before `day`, whose buy-back may still be settling."""
+    recent = [c for c in shorts if day - trade_date(c[1].closed_at) <= SETTLEMENT]
+    return sorted(recent, key=lambda c: c[1].closed_at, reverse=True)[:1]
+
+
 def assign_borrow_fees(trades, fees):
     """Return ({(trade index, tranche key): amount}, fees with no matching short)."""
     shares, unassigned = {}, []
     for fee in fees:
         day = fee.fee_date
-        candidates = [
+        shorts = [
             (index, trade)
             for index, trade in enumerate(trades)
             if trade.direction == "short"
             and (trade.broker, trade.account, trade.symbol) == (fee.broker, fee.account, fee.symbol)
             and trade_date(trade.opened_at) <= day
-            and (trade.is_open or day <= trade_date(trade.closed_at))
         ]
+        candidates = [
+            c for c in shorts if c[1].is_open or day <= trade_date(c[1].closed_at)
+        ] or _not_yet_settled(shorts, day)
         if not candidates:
             unassigned.append(fee)
             continue
