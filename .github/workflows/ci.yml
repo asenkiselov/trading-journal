@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CI_DB_PASSWORD: ci-only-not-a-secret
+
+jobs:
+  public-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 scripts/check_public.py && python3 scripts/check_public.py --history
+
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_USER: journal
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: journal_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U journal -d journal_test" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --frozen
+        working-directory: backend
+      - run: uv run ruff check . ../scripts ../spikes && uv run ruff format --check .
+        working-directory: backend
+      - run: uv run alembic upgrade head && uv run pytest -q
+        working-directory: backend
+        env:
+          ENV_NAME: test
+          DB_NAME: journal_test
+          DB_PASSWORD: ${{ env.CI_DB_PASSWORD }}
+          DATA_DIR: ${{ runner.temp }}/data
+      - run: uv run --project backend --frozen pytest -q -p no:cacheprovider scripts spikes/flex_check
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+      - run: npm ci && npm run typecheck && npm run lint && npm test && npm run build
+        working-directory: frontend
+
+  image:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_USER: journal
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: journal_dev
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U journal -d journal_dev" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+      - run: docker build -t trading-journal:ci .
+      - name: Start the container with its secret supplied from a file
+        run: |
+          echo "$CI_DB_PASSWORD" > "$RUNNER_TEMP/db_password"
+          chmod 644 "$RUNNER_TEMP/db_password"
+          ARGS="--network host -e ENV_NAME=dev -e DB_NAME=journal_dev -e HOST=127.0.0.1
+                -e DB_PASSWORD_FILE=/run/secrets/db_password
+                -v $RUNNER_TEMP/db_password:/run/secrets/db_password:ro"
+          docker run --rm $ARGS trading-journal:ci alembic upgrade head
+          docker run -d --name app $ARGS trading-journal:ci
+          curl --retry 15 --retry-delay 1 --retry-all-errors -sf http://127.0.0.1:8000/api/health
+      - run: npm ci && npx playwright install --with-deps chromium && npm run e2e
+        working-directory: frontend
+      - if: failure()
+        run: docker logs app
+
+  # the one check that branch protection requires
+  ci-ok:
+    if: always()
+    needs: [public-files, backend, frontend, image]
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = "false"

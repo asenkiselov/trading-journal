@@ -1,0 +1,11 @@
+# Settings for code outside backend/ (scripts and the throwaway IBKR check)
+line-length = 100
+
+[lint]
+select = ["E", "F", "I", "UP", "B", "S"]
+ignore = ["S603", "S607"]
+
+[lint.per-file-ignores]
+"**/test_*.py" = ["S"]
+# fixed https addresses and XML downloaded from the user's own broker
+"spikes/**" = ["S310", "S314"]

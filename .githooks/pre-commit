@@ -1,0 +1,11 @@
+#!/bin/sh
+# Stops private data or a personal email address from reaching the public repository.
+# git var gives the address the commit will really use, including overrides.
+for who in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
+  case "$(git var $who)" in
+    *@users.noreply.github.com\>*) ;;
+    *) echo "Use a GitHub noreply address: git config user.email <id>+<name>@users.noreply.github.com" >&2
+       exit 1 ;;
+  esac
+done
+exec python3 "$(git rev-parse --show-toplevel)/scripts/check_public.py"

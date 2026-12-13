@@ -1,0 +1,3 @@
+#!/bin/sh
+# Last gate before anything leaves this machine: every commit is checked.
+exec python3 "$(git rev-parse --show-toplevel)/scripts/check_public.py" --history
