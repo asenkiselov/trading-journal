@@ -201,7 +201,7 @@ def _check_side(trade, tranche, price):
         raise HTTPException(422, "The stop must be above the entry price.")
 
 
-def _settle_stops(db, owner_id, trade_row, tranche_id):
+def settle_stops(db, owner_id, trade_row, tranche_id):
     """Choosing an original stop settles the disagreement about that entry only."""
     query = store.owned(TrancheRow, owner_id).where(TrancheRow.trade_id == trade_row.id)
     others = {str(t.id) for t in db.scalars(query)} - {str(tranche_id)}
@@ -224,7 +224,7 @@ def _add_stop(db, owner, trade_row, row, kind, price, at: datetime, reason=None)
     )
     db.add(event)
     if kind != "move":
-        _settle_stops(db, owner.id, trade_row, row.id)
+        settle_stops(db, owner.id, trade_row, row.id)
     db.flush()
     db.refresh(event)
     answer = views.stop_view(event)

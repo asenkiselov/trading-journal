@@ -4,6 +4,7 @@ const PAGES = [
   { page: 'trades', href: '#/trades', label: 'Trades' },
   { page: 'lists', href: '#/lists', label: 'Lists' },
   { page: 'sync', href: '#/sync', label: 'Sync' },
+  { page: 'import', href: '#/import', label: 'Import' },
 ] as const;
 
 export function SideMenu({ current }: { current: (typeof PAGES)[number]['page'] }) {

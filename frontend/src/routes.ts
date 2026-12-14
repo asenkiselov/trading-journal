@@ -7,7 +7,8 @@ export type Route =
   | { page: 'trades'; filters: Filters }
   | { page: 'trade'; id: string }
   | { page: 'lists' }
-  | { page: 'sync' };
+  | { page: 'sync' }
+  | { page: 'import' };
 
 export function query(filters: Filters) {
   const params = new URLSearchParams();
@@ -25,6 +26,7 @@ export function parseRoute(hash: string): Route {
   // "setups" was the screen's address before the other lists joined it
   if (first === 'lists' || first === 'setups') return { page: 'lists' };
   if (first === 'sync') return { page: 'sync' };
+  if (first === 'import') return { page: 'import' };
   if (first === 'trades' && id) return { page: 'trade', id: decodeURIComponent(id) };
   const params = new URLSearchParams(search);
   const filters: Filters = {};

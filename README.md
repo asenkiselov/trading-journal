@@ -74,6 +74,25 @@ broker. `reprocess` rebuilds from the stored reports.
 If you type a trade in and the sync brings it too, the Sync screen lists it; void your typed execution
 and its stop moves to the synced one.
 
+## Importing your old trade log
+Once, to bring setups, stops and notes from a spreadsheet onto the trades the broker already brought in.
+The app reads the sheet `Trade Log` with the columns `#`, `Ticker`, `Setup`, `Entry Date`,
+`Entry Price`, `Stop Loss`, `Total Shares` (negative for short), `Final Date`, `Notes`, `Commission $`,
+`Borrow Fee $` and `Net P&L $`.
+
+Back up first (`scripts/backup.sh real now`), then open **Import** and choose the file.
+
+1. Say what each setup name means: one of your setups, a new one, or "no plan".
+2. A row is matched by itself only when ticker, direction, entry date and shares agree. For the others,
+   link them to an entry or skip them with a note. Rows matched by themselves can be changed too.
+3. Read what would change (stop prices, setup, note text), then Apply. Nothing you typed in the app is
+   replaced, and notes are only ever added to. A trade gets its setup from the row of its first entry.
+4. The report compares each trade's net result with the workbook and says what differs.
+
+A stop whose note says "placeholder" or "estimated" is stored as estimated, and that trade shows no R
+figure until you correct the stop. You can upload a newer version of the file again; your choices are
+kept. The file itself is not stored.
+
 ## Backup and restore
 The real copy makes one encrypted file a day while `scripts/real.sh` runs, and keeps the newest 30.
 The end of a file's name says which journal it is of: a new or emptied journal never removes another's
@@ -143,6 +162,8 @@ Every route needs a signed-in session. Money, prices and quantities are sent and
 | `GET/PUT /api/connections/ibkr` | Query ID and dates; never the token |
 | `POST /api/sync`, `GET /api/sync/status` | Ask for a sync; see the last one and its warnings |
 | `GET /api/backup/status` | When the journal was last backed up |
+| `GET /api/import`, `POST /api/import/workbook`, `POST /api/import/apply` | Import the trade log: state and report, upload, apply |
+| `PUT /api/import/setup-map`, `PUT /api/import/rows/{id}` | What a setup name means; link or skip a row |
 
 A trade runs from the first fill until the position is flat. Fills of one order form the entry or one
 add, and exits close the oldest shares first. R is shown only for closed trades that have a setup (or

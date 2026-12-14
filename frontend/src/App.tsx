@@ -3,6 +3,7 @@ import { api, whenSignedOut } from './api';
 import { clearDrafts } from './trades/drafts';
 import { useRoute } from './routes';
 import { BackupWarning } from './backup/BackupWarning';
+import { ImportPage } from './import/ImportPage';
 import { Lists } from './lists/Lists';
 import { SideMenu } from './SideMenu';
 import { SignIn } from './SignIn';
@@ -23,6 +24,7 @@ function Journal() {
         {route.page === 'trade' && <TradeDetail key={route.id} id={route.id} />}
         {route.page === 'lists' && <Lists />}
         {route.page === 'sync' && <SyncStatus />}
+        {route.page === 'import' && <ImportPage />}
       </div>
     </div>
   );
