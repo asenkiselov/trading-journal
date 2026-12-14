@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from sqlalchemy import select, text
 
-from app.journal import store, views
+from app.journal import views
 from app.models import User
 from app.sync.models import CashRow
 
@@ -30,12 +30,13 @@ def totals(db):
         journal = views.Journal(db, user.id)
         results = [journal.evaluate(row)[1] for row in journal.rows() if row.voided_at is None]
         zero = Decimal(0)
-        cash = db.scalars(store.owned(CashRow, user.id)).all()
+        # only the amounts: a database not yet upgraded lacks the newer columns
+        cash = db.scalars(select(CashRow.amount).where(CashRow.owner_id == user.id)).all()
         found[user.username] = {
             "trades": len(results),
             "gross": views.money(sum((r.gross for r in results), zero)),
             "fees": views.money(sum((r.fees for r in results), zero)),
             "net": views.money(sum((r.net_cents for r in results), zero)),
-            "cash": views.money(sum((c.amount for c in cash), zero)),
+            "cash": views.money(sum(cash, zero)),
         }
     return found

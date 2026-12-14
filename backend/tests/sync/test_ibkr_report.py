@@ -116,7 +116,7 @@ def test_fees_positions_values_and_rates():
         borrow=[borrow("BBB", "-0.5"), borrow("CCC", "0")],
         positions=[position("BBB", "-30"), position("AAA", "10")],
         values=[value("1234.5")],
-        rates=[rate(), rate("JPY", "0.007")],
+        rates=[rate(), rate("ZAR", "0.05")],
     )
     assert [(f.symbol, f.amount) for f in found.borrow] == [("BBB", D("0.5"))]
     assert [(p.symbol, p.quantity) for p in found.positions] == [("BBB", D(-30)), ("AAA", D(10))]

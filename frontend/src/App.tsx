@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AccountPage } from './account/AccountPage';
 import { api, whenSignedOut } from './api';
 import { clearDrafts } from './trades/drafts';
 import { useRoute } from './routes';
@@ -25,6 +26,7 @@ function Journal() {
         {route.page === 'lists' && <Lists />}
         {route.page === 'sync' && <SyncStatus />}
         {route.page === 'import' && <ImportPage />}
+        {route.page === 'account' && <AccountPage />}
       </div>
     </div>
   );

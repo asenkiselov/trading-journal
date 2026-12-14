@@ -1,5 +1,6 @@
 """Reads an IBKR Flex activity report (one statement per day)."""
 
+import re
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
@@ -29,6 +30,8 @@ CASH_KINDS = {
     "Other Fees": "fee",
     "Commission Adjustments": "fee",
 }
+# IBKR names no type for it, so the charge is told by its description
+BORROWING = re.compile(r"\b(hard to borrow|borrow fees?|stock borrow)\b", re.IGNORECASE)
 
 
 def _number(element, name):
@@ -39,6 +42,10 @@ def _number(element, name):
     if value is None or not value.is_finite() or abs(value) >= Decimal("1e11"):
         raise c.ReportError(f"The report has an unusable {name} in {element.tag}.")
     return value
+
+
+def _optional(element, name):
+    return _number(element, name) if element.get(name) else None
 
 
 def _required(element, name):
@@ -116,6 +123,8 @@ def parse(raw):
                 _number(element, "cash"),
                 _number(element, "stock"),
                 element.get("currency", "USD"),
+                _optional(element, "dividendAccruals"),
+                _optional(element, "interestAccruals"),
             )
         )
     _rates(report, root)
@@ -123,8 +132,10 @@ def parse(raw):
 
 
 def _rates(report, root):
-    # the report lists every currency; keep the euro and those the account used
-    used = {"EUR"} | {i.currency for i in report.cash} | {f.currency for f in report.fills}
+    # the report lists every currency; keep those an item could be in and those used
+    used = set(c.CURRENCIES) | {f.currency for f in report.fills}
+    for item in report.cash:
+        used |= {item.currency, item.other_currency, item.fee_currency}
     for element in root.iter("ConversionRate"):
         source = element.get("fromCurrency")
         if element.get("toCurrency") == "USD" and source in used - {"USD"}:
@@ -164,6 +175,7 @@ def _trade(report, element):
                 other_amount=-signed * price,
                 other_currency=quote,
                 fee=commission,
+                fee_currency=element.get("ibCommissionCurrency") or None,
                 report_day=_day(element, "reportDate"),
             )
         )
@@ -207,6 +219,8 @@ def _cash(element):
     kind = CASH_KINDS.get(name, "other")
     if name == "Deposits/Withdrawals":
         kind = "deposit" if amount > 0 else "withdrawal"
+    elif kind in ("fee", "interest", "other") and BORROWING.search(element.get("description", "")):
+        kind = "borrow"
     rate = element.get("fxRateToBase")
     return c.CashItem(
         account=_required(element, "accountId"),

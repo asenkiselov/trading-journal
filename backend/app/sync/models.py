@@ -88,6 +88,7 @@ class CashRow(Base):
     other_amount: Mapped[Decimal | None] = mapped_column(NUMBER)
     other_currency: Mapped[str | None] = mapped_column(String(3))
     fee: Mapped[Decimal | None] = mapped_column(NUMBER)
+    fee_currency: Mapped[str | None] = mapped_column(String(3))
     report_day: Mapped[date]
     reported_at: Mapped[datetime]
 
@@ -124,6 +125,8 @@ class AccountValue(Base):
     cash: Mapped[Decimal] = mapped_column(NUMBER)
     stock: Mapped[Decimal] = mapped_column(NUMBER)
     currency: Mapped[str] = mapped_column(String(3))
+    dividend_accrual: Mapped[Decimal | None] = mapped_column(NUMBER)
+    interest_accrual: Mapped[Decimal | None] = mapped_column(NUMBER)
     reported_at: Mapped[datetime]
 
 
@@ -137,6 +140,10 @@ class RateRow(Base):
     day: Mapped[date]
     to_usd: Mapped[Decimal] = mapped_column(NUMBER)
     reported_at: Mapped[datetime]
+
+
+# raised when the reader starts keeping something more; older reports are then read again
+READER = 2
 
 
 class RawReport(Base):
@@ -154,3 +161,4 @@ class RawReport(Base):
     period_to: Mapped[date]
     generated_at: Mapped[datetime]
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    reader_version: Mapped[int] = mapped_column(default=READER, server_default="1")

@@ -74,6 +74,28 @@ broker. `reprocess` rebuilds from the stored reports.
 If you type a trade in and the sync brings it too, the Sync screen lists it; void your typed execution
 and its stop moves to the synced one.
 
+## The account
+
+The **Account** screen shows what your account is worth and whether the app agrees with IBKR.
+
+| Figure | What it is |
+|--------|------------|
+| Account value | IBKR's own figure at the last sync, in USD and EUR |
+| Realized balance | Deposits, less withdrawals, plus closed trading results (after commissions and borrow fees) and other cash items |
+| Return | Time-weighted: each day's change with deposits and withdrawals taken out |
+| Result in dollars | Account value less the money you put in |
+| Difference | The app's value (realized balance, open trades, unpaid dividends and interest, currency changes) against IBKR's |
+
+A difference of more than 1 USD shows a warning with each part. Nothing is adjusted to make the
+figures agree. Likely causes: a cash item that did not sync, a borrow fee IBKR has not charged yet,
+or instruments other than USD stocks and ETFs, which the app does not score.
+
+Cash items come from IBKR. You can add your own; if one looks like a synced item (same type and
+amount, up to 5 days apart), the app asks whether it is the same money. A deposit you typed that IBKR
+has not reported marks the return as approximate. If the account held money before the first day of
+the history, the result is shown as not available. The app supports accounts whose base currency is
+USD.
+
 ## Importing your old trade log
 Once, to bring setups, stops and notes from a spreadsheet onto the trades the broker already brought in.
 The app reads the sheet `Trade Log` with the columns `#`, `Ticker`, `Setup`, `Entry Date`,
@@ -160,6 +182,8 @@ Every route needs a signed-in session. Money, prices and quantities are sent and
 | `GET/POST/PATCH/DELETE /api/setups` | Your list of setups |
 | `GET/POST/PATCH/DELETE /api/exit-reasons`, `/api/mistake-tags` | Your lists for reviews |
 | `GET/PUT /api/connections/ibkr` | Query ID and dates; never the token |
+| `GET /api/account`, `GET /api/account/history` | Balances, return, difference from IBKR, day by day |
+| `POST/PUT /api/account/cash` | Cash items added by hand; also `.../void` and `.../match` |
 | `POST /api/sync`, `GET /api/sync/status` | Ask for a sync; see the last one and its warnings |
 | `GET /api/backup/status` | When the journal was last backed up |
 | `GET /api/import`, `POST /api/import/workbook`, `POST /api/import/apply` | Import the trade log: state and report, upload, apply |

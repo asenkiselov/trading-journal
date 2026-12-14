@@ -49,7 +49,17 @@ def trade(
     )
 
 
-def cash(ref, kind, amount, day="20240304", currency="USD", symbol="", rate="1", reported=None):
+def cash(
+    ref,
+    kind,
+    amount,
+    day="20240304",
+    currency="USD",
+    symbol="",
+    rate="1",
+    reported=None,
+    description="made up",
+):
     return _element(
         "CashTransaction",
         accountId=ACCOUNT,
@@ -61,7 +71,7 @@ def cash(ref, kind, amount, day="20240304", currency="USD", symbol="", rate="1",
         dateTime=day,
         reportDate=reported or day.split(";")[0],
         symbol=symbol,
-        description="made up",
+        description=description,
         levelOfDetail="DETAIL",
     )
 
@@ -91,15 +101,17 @@ def position(symbol, quantity, day="20240304", mark="10"):
     )
 
 
-def value(total, day="20240304"):
+def value(total, day="20240304", currency="USD", **accruals):
+    """`accruals` are dividendAccruals and interestAccruals, when the report has them."""
     return _element(
         "EquitySummaryByReportDateInBase",
         accountId=ACCOUNT,
-        currency="USD",
+        currency=currency,
         reportDate=day,
         cash="100",
         stock="0",
         total=total,
+        **accruals,
     )
 
 

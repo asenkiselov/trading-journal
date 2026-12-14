@@ -17,6 +17,7 @@ from app.db import make_engine
 from app.models import now
 from app.settings import Settings, SettingsError
 from app.sync.models import ConnectionRow, SyncRun
+from app.sync.reread import reread
 from app.sync.run import run_sync
 
 EVERY = timedelta(hours=24)
@@ -75,6 +76,10 @@ def main():
         return 1
     engine = make_engine(settings)
     starting, backup = True, None
+    try:
+        reread(engine, settings)
+    except Exception as error:
+        log.warning("Reading stored reports again failed (%s).", type(error).__name__)
     try:
         while True:
             try:

@@ -9,6 +9,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol
 
+# the currencies a cash item may be in; their rates are kept from every report
+CURRENCIES = tuple("USD EUR GBP CHF CAD AUD JPY HKD SEK NOK DKK PLN BGN".split())
+
 
 class SyncError(Exception):
     """Plain words, safe to store and show: never a token or an address."""
@@ -47,7 +50,9 @@ class ReportFill:
 class CashItem:
     account: str
     reference: str
-    kind: str  # deposit, withdrawal, dividend, tax, interest, fx, fee or other
+    # deposit, withdrawal, dividend, tax, interest, fx, fee or other; "borrow" is a charge
+    # for borrowing stock, which the borrow fees of trades already count
+    kind: str
     day: date
     amount: Decimal
     currency: str
@@ -58,6 +63,7 @@ class CashItem:
     other_currency: str | None = None
     fee: Decimal | None = None
     report_day: date | None = None
+    fee_currency: str | None = None
 
 
 @dataclass(frozen=True)
@@ -85,6 +91,9 @@ class AccountValue:
     cash: Decimal
     stock: Decimal
     currency: str
+    # owed to or by the account and not yet paid; None when the report does not say
+    dividend_accrual: Decimal | None = None
+    interest_accrual: Decimal | None = None
 
 
 @dataclass(frozen=True)

@@ -2,6 +2,7 @@
 
 const PAGES = [
   { page: 'trades', href: '#/trades', label: 'Trades' },
+  { page: 'account', href: '#/account', label: 'Account' },
   { page: 'lists', href: '#/lists', label: 'Lists' },
   { page: 'sync', href: '#/sync', label: 'Sync' },
   { page: 'import', href: '#/import', label: 'Import' },
