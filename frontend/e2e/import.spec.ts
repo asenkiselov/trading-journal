@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { accessible, send, signIn } from './helpers';
+import { madeUpWorkbook } from './made-up-workbook';
 
 test('import the trade log: map, skip, apply and read the report (SYNC-P0-014 to 017)', async ({
   page,
@@ -25,7 +26,7 @@ test('import the trade log: map, skip, apply and read the report (SYNC-P0-014 to
       }),
     ).toBe(201);
 
-  await page.getByTestId('import-file').setInputFiles('e2e/made-up.xlsx');
+  await page.getByTestId('import-file').setInputFiles(madeUpWorkbook);
   await expect(page.getByTestId('import-preview')).toContainText('ZZIMP');
   await expect(page.getByTestId('import-apply')).toBeDisabled();
   await page.getByRole('combobox', { name: 'Meaning of “made-up setup”' }).selectOption('new');
