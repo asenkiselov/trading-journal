@@ -67,11 +67,11 @@ class Journal:
         self.by_opening = {
             (t.opening_fill_id, t.opening_part): i for i, t in enumerate(self.trades)
         }
-        fees = [
+        self.borrow_fees = [
             results.BorrowFee(r.broker, r.account, r.symbol, r.fee_date, r.amount)
             for r in db.scalars(store.owned(BorrowFeeRow, owner_id))
         ]
-        self.borrow, _ = results.assign_borrow_fees(self.trades, fees)
+        self.borrow, _ = results.assign_borrow_fees(self.trades, self.borrow_fees)
         self.stops = store.stop_history(db, owner_id)
         self.tranches = {}  # trade id -> its tranche rows
         for row in db.scalars(store.owned(TrancheRow, owner_id)):

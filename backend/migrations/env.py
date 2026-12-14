@@ -6,6 +6,7 @@ from app.importer import models as import_models  # noqa: F401 - registers the t
 from app.journal import models as journal_models  # noqa: F401 - registers the tables
 from app.ledger import models as ledger_models  # noqa: F401 - registers the tables
 from app.models import Base
+from app.rules import models as rules_models  # noqa: F401 - registers the tables
 from app.settings import Settings
 from app.sync import models as sync_models  # noqa: F401 - registers the tables
 

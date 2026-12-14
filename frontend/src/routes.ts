@@ -9,7 +9,8 @@ export type Route =
   | { page: 'lists' }
   | { page: 'sync' }
   | { page: 'import' }
-  | { page: 'account' };
+  | { page: 'account' }
+  | { page: 'limits' };
 
 export function query(filters: Filters) {
   const params = new URLSearchParams();
@@ -29,6 +30,7 @@ export function parseRoute(hash: string): Route {
   if (first === 'sync') return { page: 'sync' };
   if (first === 'import') return { page: 'import' };
   if (first === 'account') return { page: 'account' };
+  if (first === 'limits') return { page: 'limits' };
   if (first === 'trades' && id) return { page: 'trade', id: decodeURIComponent(id) };
   const params = new URLSearchParams(search);
   const filters: Filters = {};

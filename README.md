@@ -96,6 +96,24 @@ has not reported marks the return as approximate. If the account held money befo
 the history, the result is shown as not available. The app supports accounts whose base currency is
 USD.
 
+## Your limits
+
+The **Limits** screen holds your own rules. The app starts with none: until you type them, nothing is
+checked against a limit.
+
+- **Two tiers**: one for a drawdown and one for normal times, and which is active. Percentages are of
+  the account value, the stop distance of the entry price. An empty box is no limit.
+- **Dated**: a change counts from the moment it is saved and cannot be backdated. Earlier trades keep
+  being judged by the limits of their day. Trades from before your first save are judged by the current
+  limits and marked as such.
+- **Banned tickers**: from a day (today or later) to a last day, with a reason. A ban runs out by itself
+  and can be ended early. It counts for entries made after it was saved.
+- **Sectors**: one per ticker, for the limit on positions per sector.
+
+Each check ends as `ok`, `break`, `cannot_evaluate` (something it needs is missing, such as a stop, a
+sector or the account value) or `not_checked` (no limit is set). For now the results are only in the
+API; no screen shows them yet. The app records and checks; it never places or blocks orders.
+
 ## Importing your old trade log
 Once, to bring setups, stops and notes from a spreadsheet onto the trades the broker already brought in.
 The app reads the sheet `Trade Log` with the columns `#`, `Ticker`, `Setup`, `Entry Date`,
@@ -184,6 +202,10 @@ Every route needs a signed-in session. Money, prices and quantities are sent and
 | `GET/PUT /api/connections/ibkr` | Query ID and dates; never the token |
 | `GET /api/account`, `GET /api/account/history` | Balances, return, difference from IBKR, day by day |
 | `POST/PUT /api/account/cash` | Cash items added by hand; also `.../void` and `.../match` |
+| `GET /api/rules`, `POST /api/rules/limits` | Limits, bans and sectors; save both tiers and which is active |
+| `POST /api/rules/bans`, `POST /api/rules/bans/{id}/end` | Ban a ticker; end the ban early |
+| `PUT /api/rules/sectors` | Give a ticker its sector |
+| `GET /api/rules/checks?tradeId=` | One trade checked against the limits in force at the time |
 | `POST /api/sync`, `GET /api/sync/status` | Ask for a sync; see the last one and its warnings |
 | `GET /api/backup/status` | When the journal was last backed up |
 | `GET /api/import`, `POST /api/import/workbook`, `POST /api/import/apply` | Import the trade log: state and report, upload, apply |
