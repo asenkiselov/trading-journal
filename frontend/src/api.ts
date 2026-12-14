@@ -6,6 +6,14 @@ export function whenSignedOut(handler: () => void) {
   onSignedOut = handler;
 }
 
+const listeners = new Set<() => void>();
+
+/** Calls back after every saved change, for figures that any change can alter. */
+export function whenChanged(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
 export async function api(path: string, method = 'GET', body?: unknown) {
   // a file is sent as it is, everything else as JSON
   const file = body instanceof Blob;
@@ -56,7 +64,9 @@ export async function request<T>(path: string, method = 'GET', body?: unknown): 
     throw new ApiError('The server cannot be reached.', 0);
   }
   if (!response.ok) throw await problem(response);
-  return (response.status === 204 ? undefined : await response.json()) as T;
+  const answer = (response.status === 204 ? undefined : await response.json()) as T;
+  if (method !== 'GET') listeners.forEach((listener) => listener());
+  return answer;
 }
 
 export const messageOf = (error: unknown) =>

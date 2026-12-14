@@ -9,7 +9,8 @@ from app.backup import archive, restore, run
 from app.backup.errors import BackupError
 from app.db import make_engine
 from app.journal import views
-from app.journal.models import TradeRow
+from app.journal.models import StopEvent, TradeRow, TrancheRow
+from app.models import now
 
 from .conftest import PASSPHRASE
 
@@ -132,6 +133,31 @@ def test_an_older_backup_is_upgraded(settings, fresh, tmp_path):
         restore.drop_database(settings, old.db_name)
     assert restore.restore(fresh, tmp_path / "old.tjbk", PASSPHRASE)["version"] == "0005"
     assert tables(fresh) > 1
+
+
+def test_a_journal_is_backed_up_before_its_upgrade(
+    engine, db, settings, journal, fresh, tmp_path, alembic_config
+):
+    """The new version makes the backup while the database still has the older tables."""
+    tranche = db.scalar(select(TrancheRow))
+    db.add(
+        StopEvent(
+            owner_id=journal["owner"],
+            tranche_id=tranche.id,
+            kind="original",
+            price=9,
+            effective_at=now(),
+            author="ann",
+        )
+    )
+    db.commit()
+    command.downgrade(alembic_config, "0009")
+    target = tmp_path / "before.tjbk"
+    assert archive.create(engine, settings, PASSPHRASE, target)["version"] == "0009"
+    restore.restore(fresh, target, PASSPHRASE)
+    assert tables(fresh) == tables(settings) + 3
+    command.upgrade(alembic_config, "head")
+    assert totals(fresh) == totals(settings)
 
 
 def test_a_newer_backup_is_refused(fresh, backup, monkeypatch):

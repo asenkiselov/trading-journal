@@ -79,7 +79,5 @@ def open_risk(facts, mine, moment, limits):
 
 def new_trades(facts, mine, moment, limits):
     """Trades opened that US Eastern day up to this one, whether still open or not (P0-006)."""
-    day = event_day(moment)
-    opened = [facts.opened(t) for t in facts.same_account(mine)]
-    count = sum(1 for o in opened if o <= moment and event_day(o) == day)
+    count = facts.opened_that_day(mine, moment)
     return judge_count("newTradesPerDay", moment, limits.new_trades_per_day, count)

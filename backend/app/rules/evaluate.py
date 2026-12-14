@@ -5,9 +5,20 @@ from dataclasses import replace
 from app.journal import store, views
 from app.journal.results import ZERO, assign_borrow_fees
 from app.rules import entry, loss, size
-from app.rules.facts import BREAK, CANNOT, NOT_CHECKED, OK, Facts, StopFact, TradeFacts, end_of
+from app.rules.bans import ticker_key
+from app.rules.facts import (
+    BREAK,
+    CANNOT,
+    NOT_CHECKED,
+    OK,
+    Facts,
+    Rename,
+    StopFact,
+    TradeFacts,
+    end_of,
+)
 from app.rules.limits import LimitHistory, Saved, Tier
-from app.rules.models import LimitSet, TickerBan, TickerSector
+from app.rules.models import LimitSet, MergedStop, TickerBan, TickerSector
 from app.sync.models import AccountValue, SyncChange, SyncRun
 
 # an order can fill in parts; the worst moment of it is what counts
@@ -24,15 +35,33 @@ def _borrow_by_trade(journal):
 
 
 def _former_names(db, owner_id):
-    """{fill id: earlier tickers}, from what the sync changed."""
-    found = {}
+    """({fill id: earlier tickers}, {(old, new): fills renamed}), from what the sync changed."""
+    found, renamed = {}, {}
     for change in db.scalars(store.owned(SyncChange, owner_id).order_by(SyncChange.created_at)):
         if change.kind == "changed" and "symbol" in (change.old or {}):
-            found.setdefault(change.fill_id, []).append(change.old["symbol"])
-    return found
+            old, new = change.old["symbol"], change.new["symbol"]
+            found.setdefault(change.fill_id, []).append(old)
+            renamed.setdefault((ticker_key(old), ticker_key(new)), []).append(change.fill_id)
+    return found, renamed
 
 
-def _facts_of(journal, row, borrow, former):
+def _stop_fact(event, merged):
+    origin = merged.get(event.id)
+    return StopFact(
+        kind=event.kind,
+        price=event.price,
+        effective_at=event.effective_at,
+        entered_at=event.created_at,
+        confirmed=event.confirmed,
+        estimated=event.estimated,
+        id=event.id,
+        history=origin and origin.from_tranche,
+        merged_into=origin and origin.into_tranche,
+        merged_at=origin and origin.merged_at,
+    )
+
+
+def _facts_of(journal, row, borrow, former, merged):
     trade, result, events, ids = journal.evaluate(row)
     disputed = {found["tranche"] for found in (row.conflict or {}).get("stops", [])}
     charged = borrow.get(journal.grouped(row)[1], [])
@@ -43,16 +72,11 @@ def _facts_of(journal, row, borrow, former):
         before_borrow=result.net + sum((amount for _, amount in charged), ZERO),
         borrow=charged,
         former=tuple(sorted(names)),
-        stops={
-            key: [
-                StopFact(e.kind, e.price, e.effective_at, e.created_at, e.confirmed, e.estimated)
-                for e in found
-            ]
-            for key, found in events.items()
-        },
+        stops={key: [_stop_fact(e, merged) for e in found] for key, found in events.items()},
         disputed=frozenset(key for key, row_id in ids.items() if str(row_id) in disputed),
         has_setup=bool(row.setup_id and row.setup_confirmed),
         no_plan=row.no_plan,
+        rows=ids,
     )
 
 
@@ -71,10 +95,12 @@ def load(db, owner_id):
         for s in db.scalars(store.owned(LimitSet, owner_id).order_by(LimitSet.seq))
     ]
     good = store.owned(SyncRun, owner_id).where(SyncRun.status == "ok")
-    by_trade, former = _borrow_by_trade(journal), _former_names(db, owner_id)
+    by_trade = _borrow_by_trade(journal)
+    former, renamed = _former_names(db, owner_id)
+    merged = {m.stop_id: m for m in db.scalars(store.owned(MergedStop, owner_id))}
     live = [row for row in rows.values() if row.voided_at is None]
     facts = Facts(
-        trades=[_facts_of(journal, row, by_trade, former) for row in live],
+        trades=[_facts_of(journal, row, by_trade, former, merged) for row in live],
         fills=journal.fills,
         values=values,
         borrow=borrow,
@@ -83,6 +109,10 @@ def load(db, owner_id):
         bans=list(db.scalars(store.owned(TickerBan, owner_id).order_by(TickerBan.seq))),
         synced_at=max((run.started_at for run in db.scalars(good)), default=None),
     )
+    facts.renames = [
+        Rename(old, new, max(facts.moment(i) for i in fill_ids))
+        for (old, new), fill_ids in renamed.items()
+    ]
     return facts, rows
 
 
@@ -99,17 +129,19 @@ def checks(facts, mine):
 
     found = []
     for number, tranche in enumerate(mine.trade.tranches):
+        about = []
         # against a stop, the order counts at its average price of the day
         fills, ends = facts.moments(tranche), facts.day_ends(tranche)
         for rule, when in ((size.risk, ends), (size.position_size, fills), (size.open_risk, ends)):
             worst = _worst([rule(facts, mine, m, limits(m)) for m in when])
-            found.append(replace(worst, tranche=number))
-        found.append(entry.no_stop(facts, mine, number))
+            about.append(replace(worst, tranche=number))
+        about.append(entry.no_stop(facts, mine, number))
         distance = _worst([entry.stop_distance(facts, mine, number, m, limits(m)) for m in ends])
-        found.append(replace(distance, tranche=number))
-        found.append(entry.banned(facts, mine, number))
+        about.append(replace(distance, tranche=number))
+        about.append(entry.banned(facts, mine, number))
         if number:
-            found.append(entry.add_to_loser(facts, mine, number))
+            about.append(entry.add_to_loser(facts, mine, number))
+        found += [replace(check, cause=mine.cause(tranche)) for check in about]
 
     opened = facts.opened(mine)
     for rule in (size.open_positions, size.sector, size.new_trades):
@@ -120,12 +152,18 @@ def checks(facts, mine):
     for move in entry.stop_moves(facts, mine):
         found.append(move)
         moment = end_of(move.at)
-        if facts.is_open(mine, moment):
+        # a stop moved with the profit only lowers the risk, so it cannot be what broke the limit
+        if move.status != OK and facts.is_open(mine, moment):
             risk = size.open_risk(facts, mine, moment, limits(moment))
-            found.append(replace(risk, tranche=move.tranche))
+            found.append(replace(risk, tranche=move.tranche, cause=move.cause))
 
     marked = [replace(c, retrospective=facts.limits.in_force(c.at)[1]) for c in found]
     return sorted(marked, key=lambda c: c.at)
+
+
+def check_all(facts):
+    """{trade id: its results} for every trade, as one change can alter the results of others."""
+    return {mine.id: checks(facts, mine) for mine in facts.trades}
 
 
 def is_retrospective(facts, mine):
@@ -152,8 +190,8 @@ def view(check):
         "status": check.status,
         "at": check.at.isoformat(),
         "unit": UNITS.get(check.rule, "percent"),
-        "limit": _text(check.limit),
-        "actual": _text(check.actual),
+        "limit": figure(check.limit),
+        "actual": figure(check.actual),
         "missing": list(check.missing),
         "tranche": check.tranche,
         "enteredLate": check.entered_late,
@@ -161,6 +199,6 @@ def view(check):
     }
 
 
-def _text(value):
+def figure(value):
     # not rounded to a few places, or a break could look like a figure at the limit
     return str(value) if isinstance(value, int) else views.number(value)

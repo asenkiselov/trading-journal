@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.backup.run import run_if_due
 from app.db import make_engine
 from app.models import now
+from app.rules.breaks import refresh_everyone
 from app.settings import Settings, SettingsError
 from app.sync.models import ConnectionRow, SyncRun
 from app.sync.reread import reread
@@ -80,6 +81,10 @@ def main():
         reread(engine, settings)
     except Exception as error:
         log.warning("Reading stored reports again failed (%s).", type(error).__name__)
+    try:
+        refresh_everyone(engine)
+    except Exception as error:
+        log.warning("Checking the rules failed (%s).", type(error).__name__)
     try:
         while True:
             try:

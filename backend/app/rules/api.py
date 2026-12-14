@@ -16,6 +16,7 @@ from app.journal.schemas import Input, Reason, no_nul
 from app.models import now
 from app.rules import bans, evaluate
 from app.rules.bans import ticker_key
+from app.rules.breaks import refresh
 from app.rules.limits import Tier, as_text
 from app.rules.models import LimitSet, TickerBan, TickerSector
 from app.sync.run import today
@@ -115,7 +116,7 @@ def _view(db, owner_id):
 
 
 def _saved(db, owner_id):
-    db.flush()
+    refresh(db, owner_id)
     answer = _view(db, owner_id)
     db.commit()
     return answer

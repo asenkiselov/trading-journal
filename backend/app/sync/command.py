@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.db import make_engine
 from app.journal.store import lock, owned
 from app.models import User
+from app.rules import breaks
 from app.settings import Settings, SettingsError
 from app.storage import LocalStorage
 from app.sync import api, run
@@ -67,6 +68,7 @@ def _reprocess(db, settings, user):
     stored = db.scalars(query).all()
     for raw in stored:
         apply(db, user.id, raw.broker, connector.parse(storage.read(raw.path)))
+    breaks.refresh(db, user.id)
     db.commit()
     print(f"Rebuilt from {len(stored)} stored reports.")
 

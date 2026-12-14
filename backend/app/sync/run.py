@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app import secrets
 from app.journal.grouping import EASTERN
 from app.models import now
+from app.rules import breaks
 from app.storage import LocalStorage
 from app.sync.apply import apply, record_report
 from app.sync.connector import AuthError, NotAvailable, SyncError
@@ -44,10 +45,22 @@ def run_sync(engine, settings, connection_id, connector=None, today=None, pause=
         if not got:
             return None
         try:
-            return _locked(engine, settings, connection_id, connector, today, pause)
+            outcome = _locked(engine, settings, connection_id, connector, today, pause)
+            if outcome == "ok":
+                _check_rules(engine, connection_id)
+            return outcome
         finally:
             guard.execute(select(func.pg_advisory_unlock(key)))
             guard.commit()
+
+
+def _check_rules(engine, connection_id):
+    """In its own transaction: what arrived is kept, whatever happens here."""
+    try:
+        with Session(engine) as db:
+            breaks.refresh_one(db, db.get(ConnectionRow, connection_id).owner_id)
+    except Exception as error:
+        log.warning("The rules could not be checked (%s).", type(error).__name__)
 
 
 def _start(db, connection):

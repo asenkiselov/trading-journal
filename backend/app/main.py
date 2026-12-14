@@ -17,6 +17,7 @@ from app.journal import (
 )
 from app.ledger import api as ledger_api
 from app.rules import api as rules_api
+from app.rules import breaks_api
 from app.settings import Settings
 from app.sync import api as sync_api
 
@@ -83,6 +84,7 @@ def create_app(settings=None):
     app.include_router(import_api.router)
     app.include_router(ledger_api.router)
     app.include_router(rules_api.router)
+    app.include_router(breaks_api.router)
 
     @app.get("/api/health")
     def health(response: Response, up: bool = Depends(database_is_up)):
