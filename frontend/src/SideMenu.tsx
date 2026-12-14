@@ -3,6 +3,7 @@
 const PAGES = [
   { page: 'trades', href: '#/trades', label: 'Trades' },
   { page: 'account', href: '#/account', label: 'Account' },
+  { page: 'limits', href: '#/limits', label: 'Limits' },
   { page: 'lists', href: '#/lists', label: 'Lists' },
   { page: 'sync', href: '#/sync', label: 'Sync' },
   { page: 'import', href: '#/import', label: 'Import' },
@@ -10,7 +11,7 @@ const PAGES = [
 
 export function SideMenu({ current }: { current: (typeof PAGES)[number]['page'] }) {
   return (
-    <nav aria-label="Main" className="flex gap-1 md:w-40 md:shrink-0 md:flex-col">
+    <nav aria-label="Main" className="flex flex-wrap gap-1 md:w-40 md:shrink-0 md:flex-col">
       {PAGES.map((item) => (
         <a
           key={item.page}

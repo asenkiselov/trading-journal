@@ -6,6 +6,7 @@ import { useRoute } from './routes';
 import { BackupWarning } from './backup/BackupWarning';
 import { ImportPage } from './import/ImportPage';
 import { Lists } from './lists/Lists';
+import { LimitsPage } from './rules/LimitsPage';
 import { SideMenu } from './SideMenu';
 import { SignIn } from './SignIn';
 import { SyncStatus } from './sync/SyncStatus';
@@ -27,6 +28,7 @@ function Journal() {
         {route.page === 'sync' && <SyncStatus />}
         {route.page === 'import' && <ImportPage />}
         {route.page === 'account' && <AccountPage />}
+        {route.page === 'limits' && <LimitsPage />}
       </div>
     </div>
   );

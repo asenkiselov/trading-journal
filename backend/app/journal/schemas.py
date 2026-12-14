@@ -26,7 +26,7 @@ def _text_only(value):
     return value
 
 
-def _no_nul(value):
+def no_nul(value):
     if "\x00" in value:
         raise ValueError("unusable character")
     return value
@@ -52,14 +52,14 @@ Reference = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9._:-]{1,80}$")
 SetupName = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=60),
-    AfterValidator(_no_nul),
+    AfterValidator(no_nul),
 ]
 Reason = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=500),
-    AfterValidator(_no_nul),
+    AfterValidator(no_nul),
 ]
-Notes = Annotated[str, StringConstraints(max_length=10000), AfterValidator(_no_nul)]
+Notes = Annotated[str, StringConstraints(max_length=10000), AfterValidator(no_nul)]
 
 
 class Input(BaseModel):
