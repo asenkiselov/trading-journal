@@ -51,6 +51,8 @@ jobs:
           DB_NAME: journal_test
           DB_PASSWORD: ${{ env.CI_DB_PASSWORD }}
           DATA_DIR: ${{ runner.temp }}/data
+          # the backup tests run pg_dump and pg_restore inside the database container
+          PG_EXEC: docker exec -i ${{ job.services.db.id }}
       - run: uv run --project backend --frozen pytest -q -p no:cacheprovider scripts
 
   frontend:

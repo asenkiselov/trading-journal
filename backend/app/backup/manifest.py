@@ -1,0 +1,41 @@
+"""What a backup says about itself, so a restore can be checked against it."""
+
+from decimal import Decimal
+
+from sqlalchemy import select, text
+
+from app.journal import store, views
+from app.models import User
+from app.sync.models import CashRow
+
+# sessions are left out of the dump; the record of backups is about this machine
+NOT_COUNTED = {"alembic_version", "backup_runs"}
+
+
+def counts(connection):
+    names = connection.scalars(
+        text("select tablename from pg_tables where schemaname = 'public' order by tablename")
+    ).all()
+    return {
+        name: connection.scalar(text(f'select count(*) from "{name}"'))  # noqa: S608
+        for name in names
+        if name not in NOT_COUNTED
+    }
+
+
+def totals(db):
+    """Money totals by username."""
+    found = {}
+    for user in db.scalars(select(User).order_by(User.username)):
+        journal = views.Journal(db, user.id)
+        results = [journal.evaluate(row)[1] for row in journal.rows() if row.voided_at is None]
+        zero = Decimal(0)
+        cash = db.scalars(store.owned(CashRow, user.id)).all()
+        found[user.username] = {
+            "trades": len(results),
+            "gross": views.money(sum((r.gross for r in results), zero)),
+            "fees": views.money(sum((r.fees for r in results), zero)),
+            "net": views.money(sum((r.net_cents for r in results), zero)),
+            "cash": views.money(sum((c.amount for c in cash), zero)),
+        }
+    return found

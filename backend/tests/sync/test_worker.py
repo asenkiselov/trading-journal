@@ -1,5 +1,6 @@
 """SYNC-P0-004: syncing at start, daily and on request, one at a time."""
 
+import threading
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import func, select
@@ -166,3 +167,32 @@ def test_it_gives_up_after_a_week_without_a_statement(engine, live_settings, con
     connector = ScriptedConnector(*[missing] * 20)
     assert sync(engine, live_settings, connection, connector) == "failed"
     assert len(connector.periods) == 8 and "1003" in rows(SyncRun)[0].error
+
+
+def test_a_failing_backup_never_stops_the_worker(engine, live_settings, monkeypatch, tmp_path):
+    def broken(*_):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(worker, "run_if_due", broken)
+    worker.back_up(engine, live_settings.model_copy(update={"backup_dir": tmp_path}))
+    worker.back_up(engine, live_settings)  # no folder configured: nothing is tried
+
+
+def test_the_loop_keeps_one_backup_going_beside_syncing(monkeypatch, live_settings):
+    release, started, ticks = threading.Event(), [], []
+
+    def stuck(*_):
+        started.append(1)
+        release.wait(5)
+
+    def stop_after_three(_):
+        if len(ticks) == 3:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(worker.Settings, "load", lambda: live_settings)
+    monkeypatch.setattr(worker, "tick", lambda *a, **k: ticks.append(1))
+    monkeypatch.setattr(worker, "back_up", stuck)
+    monkeypatch.setattr(worker.time, "sleep", stop_after_three)
+    assert worker.main() == 0
+    release.set()
+    assert (len(ticks), len(started)) == (3, 1)

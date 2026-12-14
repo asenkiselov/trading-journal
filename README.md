@@ -3,8 +3,8 @@
 A self-hosted trading journal for stocks and ETFs: trades built from broker fills, stops and R-multiples,
 your own risk rules, and research uploaded by AI agents. Interactive Brokers is the first broker.
 
-**Status: early work.** Trades and results can be worked out through the API; there are no trade
-screens yet. Fills can come from Interactive Brokers or be added by hand.
+**Status: early work.** You can see and review your trades, bring fills in from Interactive Brokers or
+add them by hand, and keep encrypted backups.
 
 ## Development
 Requirements: macOS or Linux, `uv`, Node 24, and Docker (Colima works).
@@ -52,8 +52,8 @@ Browsers share cookies between all ports of one address, so any other web server
 stop". Dates and times are US Eastern.
 
 Screenshots are files in the app's data folder (for your own data,
-`~/Library/Application Support/trading-journal/real/attachments`), not in the database, so a copy of
-the database alone does not include them. Removing a screenshot deletes its file.
+`~/Library/Application Support/trading-journal/real/attachments`), not in the database. Backups include
+them. Removing a screenshot deletes its file.
 
 ## Interactive Brokers sync
 You need an activity Flex query (trades at execution level, open positions, cash transactions, borrow fee
@@ -74,6 +74,57 @@ broker. `reprocess` rebuilds from the stored reports.
 If you type a trade in and the sync brings it too, the Sync screen lists it; void your typed execution
 and its stop moves to the synced one.
 
+## Backup and restore
+The real copy makes one encrypted file a day while `scripts/real.sh` runs, and keeps the newest 30.
+The end of a file's name says which journal it is of: a new or emptied journal never removes another's
+backups, and an empty one is not backed up. The file holds the database, screenshots and received reports. It does not hold your broker token, `.env`
+or sign-in sessions.
+
+Set up once:
+
+1. Install Google Drive for desktop, sign in, and create a folder in "My Drive".
+2. In `.env`, set `BACKUP_DIR` to that folder, in quotes.
+3. Choose a long passphrase (12 characters or more; English letters, digits and punctuation) and **keep a copy somewhere other than this Mac**.
+   Without it no backup can be opened, by you or anyone.
+4. Store it in the Keychain; the command asks you to type it. Use the account named in
+   `IBKR_KEYCHAIN_ACCOUNT`:
+   `security add-generic-password -a <keychain account> -s trading-journal-backup-passphrase -w`
+5. Run these, from a clean `main`:
+
+```
+scripts/backup.sh real setup   # checks the folder; you type the passphrase to prove it matches
+scripts/backup.sh real now     # one backup, read back and checked
+scripts/backup.sh real test    # restores it into a throwaway database, compares, removes it
+```
+
+Run `test` again every six months. `scripts/backup.sh real list` shows the backups. A warning appears
+on screen when the last good one is more than 2 days old.
+
+The app checks the file in the folder. Google's program uploads it, and the app cannot tell whether the
+upload has finished.
+
+### Restoring on a new Mac
+1. Install the requirements above, clone the repository, and copy `.env.example` to `.env` with a new
+   database password and your Keychain account.
+2. Sign in to Google Drive for desktop and wait for the backup file to download.
+3. Do not create an account or start the app first: restore only writes into an empty journal.
+4. Run `scripts/backup.sh real restore "<path to the file>"` and type the passphrase. Use the newest
+   `.tjbk` file whose name does not end in `-partial` (those were made while files were missing).
+   It reports the trade count and net result, and fails with nothing kept if anything differs. If it
+   is cut off, run it again.
+5. Store the broker token and the backup passphrase in the new Keychain, set `BACKUP_DIR` in `.env`,
+   then run `scripts/real.sh` and sign in with your old password.
+
+### Restoring on the same Mac over a damaged journal
+Restore never writes over a journal, so first move the damaged one aside. Stop `scripts/real.sh`, then:
+
+```
+docker-compose exec -T db psql -U journal -d journal_dev -c 'alter database journal_real rename to journal_real_damaged'
+mv ~/Library/Application\ Support/trading-journal/real ~/Library/Application\ Support/trading-journal/real-damaged
+```
+
+Then run the restore as above; it starts from a new, empty database.
+
 ## API
 Every route needs a signed-in session. Money, prices and quantities are sent and returned as text.
 
@@ -91,6 +142,7 @@ Every route needs a signed-in session. Money, prices and quantities are sent and
 | `GET/POST/PATCH/DELETE /api/exit-reasons`, `/api/mistake-tags` | Your lists for reviews |
 | `GET/PUT /api/connections/ibkr` | Query ID and dates; never the token |
 | `POST /api/sync`, `GET /api/sync/status` | Ask for a sync; see the last one and its warnings |
+| `GET /api/backup/status` | When the journal was last backed up |
 
 A trade runs from the first fill until the position is flat. Fills of one order form the entry or one
 add, and exits close the oldest shares first. R is shown only for closed trades that have a setup (or

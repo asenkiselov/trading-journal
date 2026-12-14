@@ -20,7 +20,7 @@ def repo(tmp_path):
         )
 
     (tmp_path / "scripts").mkdir()
-    for name in ("real.sh", "user.sh", "sync.sh", "guard.sh"):
+    for name in ("real.sh", "user.sh", "sync.sh", "backup.sh", "guard.sh"):
         if (SCRIPTS / name).exists():
             shutil.copy(SCRIPTS / name, tmp_path / "scripts" / name)
     git("init", "-b", "main")
@@ -139,3 +139,78 @@ def test_sync_command_explains_how_to_use_it(repo, args):
     root, _ = repo
     result = sync_script(root, *args)
     assert result.returncode == 2 and "Usage" in result.stderr
+
+
+def backup(root, *args):
+    return subprocess.run(
+        ["sh", "scripts/backup.sh", *args], cwd=root, capture_output=True, text=True, timeout=30
+    )
+
+
+@pytest.mark.parametrize("args", [[], ["real"], ["prod", "now"], ["dev", "destroy"]])
+def test_backup_command_explains_how_to_use_it(repo, args):
+    result = backup(repo[0], *args)
+    assert result.returncode == 2 and "Usage" in result.stderr
+
+
+@pytest.mark.parametrize("action", ["setup", "now", "list", "test", "restore"])
+def test_backing_up_real_data_needs_a_clean_main_branch(repo, action):
+    root, git = repo
+    git("checkout", "-b", "feature")
+    result = backup(root, "real", action)
+    assert result.returncode == 1 and "main" in result.stderr
+
+
+def test_the_backup_folder_reaches_only_the_real_copy(tmp_path):
+    (tmp_path / ".env").write_text('POSTGRES_PASSWORD=x\nBACKUP_DIR="/tmp/My Drive/b"\n')
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    for name in ("docker-compose", "colima"):
+        (fake / name).write_text("#!/bin/sh\necho 1\n")
+        (fake / name).chmod(0o755)
+    script = (
+        f'ROOT="{tmp_path}"; HOME="{tmp_path}"; PATH="{fake}:$PATH"; . "{SCRIPTS / "common.sh"}"; '
+        'echo "${BACKUP_DIR-unset}|$BACKUP_FOLDER"; use_backups; echo "$BACKUP_DIR"'
+    )
+    env = {"PATH": f"{fake}:/usr/bin:/bin", "PG_EXEC": "something-else"}
+    result = subprocess.run(
+        ["sh", "-c", script], env=env, capture_output=True, text=True, timeout=30
+    )
+    assert result.stdout.strip().splitlines()[-2:] == ["unset|/tmp/My Drive/b", "/tmp/My Drive/b"]
+
+
+def test_the_real_copy_will_not_start_on_an_unfinished_restore(repo, tmp_path):
+    root, git = repo
+    (root / "scripts" / "common.sh").write_text(
+        'data_folder() { DATA_DIR="$ROOT/../data-$1"; mkdir -p "$DATA_DIR"; }\n'
+        "use_backups() { :; }\n"
+    )
+    git("add", "-A")
+    git("commit", "-m", "stand-in")
+    (root.parent / "data-real").mkdir()
+    (root.parent / "data-real" / ".restore-incomplete").write_text("")
+    result = run(root)
+    assert result.returncode == 1 and "restore" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "command", [["user.sh", "real", "create", "x"], ["sync.sh", "real", "now"]]
+)
+def test_real_data_commands_wait_for_an_unfinished_restore(repo, command):
+    root, git = repo
+    (root / "scripts" / "common.sh").write_text(
+        'data_folder() { DATA_DIR="$ROOT/../data-$1"; mkdir -p "$DATA_DIR"; }\n'
+        "use_backups() { :; }\n"
+    )
+    git("add", "-A")
+    git("commit", "-m", "stand-in")
+    (root.parent / "data-real").mkdir(exist_ok=True)
+    (root.parent / "data-real" / ".restore-incomplete").write_text("")
+    result = subprocess.run(
+        ["sh", f"scripts/{command[0]}", *command[1:]],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 1 and "restore" in result.stderr

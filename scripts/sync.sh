@@ -23,6 +23,7 @@ if [ "$COPY" = real ] && [ -n "${IBKR_KEYCHAIN_ACCOUNT:-}" ]; then
   export KEYCHAIN_ACCOUNT="$IBKR_KEYCHAIN_ACCOUNT"
 fi
 data_folder "$COPY"
+if [ "$COPY" = real ]; then require_finished_restore; fi
 
 cd "$ROOT/backend"
 uv run --frozen alembic upgrade head

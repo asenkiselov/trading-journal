@@ -39,7 +39,7 @@ def engine(live_settings, alembic_config):
     command.upgrade(alembic_config, "head")
     engine = make_engine(live_settings)
     with engine.begin() as connection:
-        connection.execute(text("truncate users, sessions cascade"))
+        connection.execute(text("truncate users, sessions, backup_runs cascade"))
     yield engine
     engine.dispose()
 

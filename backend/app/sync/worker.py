@@ -5,12 +5,14 @@ What is due is worked out from the stored runs, so stopping it loses nothing.
 
 import logging
 import sys
+import threading
 import time
 from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.backup.run import run_if_due
 from app.db import make_engine
 from app.models import now
 from app.settings import Settings, SettingsError
@@ -53,6 +55,17 @@ def tick(engine, settings, connector=None, starting=False):
         run_sync(engine, settings, connection_id, connector)
 
 
+def back_up(engine, settings):
+    """Never gets in the way of syncing."""
+    if not settings.backup_dir:
+        return
+    try:
+        if run_if_due(engine, settings) in ("failed", "partial"):
+            log.warning("The backup had a problem. The Sync screen says what.")
+    except Exception as error:
+        log.warning("Backup check failed (%s); trying again.", type(error).__name__)
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     try:
@@ -61,7 +74,7 @@ def main():
         print(error, file=sys.stderr)
         return 1
     engine = make_engine(settings)
-    starting = True
+    starting, backup = True, None
     try:
         while True:
             try:
@@ -69,6 +82,10 @@ def main():
                 starting = False
             except Exception as error:
                 log.warning("Sync check failed (%s); trying again.", type(error).__name__)
+            # beside syncing, so that a slow or stuck Drive folder cannot stop it
+            if not backup or not backup.is_alive():
+                backup = threading.Thread(target=back_up, args=(engine, settings), daemon=True)
+                backup.start()
             time.sleep(CHECK_SECONDS)
     except KeyboardInterrupt:
         return 0

@@ -18,6 +18,7 @@ fi
 . "$ROOT/scripts/common.sh"
 export ENV_NAME="$COPY" DB_NAME="journal_$COPY"
 data_folder "$COPY"
+if [ "$COPY" = real ]; then require_finished_restore; fi
 
 cd "$ROOT/backend"
 uv run --frozen alembic upgrade head

@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { request } from '@/api';
+import { BackupStatus } from '@/backup/BackupStatus';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { easternTime } from '@/easternTime';
@@ -167,6 +168,7 @@ export function SyncStatus() {
           <Lines items={warnings.skipped} line={(line) => line} />
         </Section>
       )}
+      <BackupStatus />
       {voiding && (
         <VoidDialog
           open

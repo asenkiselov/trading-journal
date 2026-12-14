@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, whenSignedOut } from './api';
 import { clearDrafts } from './trades/drafts';
 import { useRoute } from './routes';
+import { BackupWarning } from './backup/BackupWarning';
 import { Lists } from './lists/Lists';
 import { SideMenu } from './SideMenu';
 import { SignIn } from './SignIn';
@@ -94,6 +95,7 @@ export default function App() {
               {error}
             </p>
           )}
+          <BackupWarning />
           <Journal />
         </>
       )}

@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     # where broker tokens come from: the Mac Keychain, or a folder of secret files
     keychain_account: str | None = None
     secrets_dir: Path | None = None
+    # where encrypted backups go, and how to run PostgreSQL's tools (empty: directly)
+    backup_dir: Path | None = None
+    pg_exec: str = ""
 
     @model_validator(mode="after")
     def _check(self):

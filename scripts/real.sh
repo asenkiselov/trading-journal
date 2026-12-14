@@ -11,6 +11,8 @@ require_clean_main
 export ENV_NAME=real DB_NAME=journal_real PORT=8400 STATIC_DIR="$ROOT/frontend/dist"
 [ -n "${IBKR_KEYCHAIN_ACCOUNT:-}" ] && export KEYCHAIN_ACCOUNT="$IBKR_KEYCHAIN_ACCOUNT"
 data_folder real
+require_finished_restore
+use_backups
 
 (cd "$ROOT/frontend" && npm ci --silent && npm run build)
 cd "$ROOT/backend"

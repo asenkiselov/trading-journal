@@ -1,5 +1,6 @@
 from alembic import context
 
+from app.backup import models as backup_models  # noqa: F401 - registers the tables
 from app.db import make_engine
 from app.journal import models as journal_models  # noqa: F401 - registers the tables
 from app.models import Base

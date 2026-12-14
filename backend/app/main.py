@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import auth
+from app.backup import api as backup_api
 from app.db import database_is_up, make_engine
 from app.journal import (
     attachments_api,
@@ -75,6 +76,7 @@ def create_app(settings=None):
         app.include_router(api.router)
     app.include_router(review_api.exit_reasons)
     app.include_router(review_api.mistake_tags)
+    app.include_router(backup_api.router)
 
     @app.get("/api/health")
     def health(response: Response, up: bool = Depends(database_is_up)):

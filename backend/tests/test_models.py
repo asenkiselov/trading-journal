@@ -7,12 +7,14 @@ from alembic.migration import MigrationContext
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 
+from app.backup import models as backup_models  # noqa: F401 - registers the table
 from app.models import Base, User
 
 
 def test_every_table_but_users_has_an_owner():
     missing = [t.name for t in Base.metadata.sorted_tables if "owner_id" not in t.columns]
-    assert missing == ["users"]
+    # backup_runs is about this installation, not about anyone's records
+    assert sorted(missing) == ["backup_runs", "users"]
 
 
 def test_instants_keep_their_time_zone():
