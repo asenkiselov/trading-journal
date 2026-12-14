@@ -6,8 +6,8 @@
 from datetime import datetime, time, timedelta
 
 from app.journal.grouping import EASTERN, trade_date
-from app.journal.results import ZERO
-from app.rules.bans import banned_by, ticker_key
+from app.journal.results import ZERO, effective_original
+from app.rules.bans import banned_by
 from app.rules.facts import (
     BREAK,
     CANNOT,
@@ -55,35 +55,99 @@ def stop_distance(facts, mine, number, moment, limits):
 def stop_moves(facts, mine):
     """One result for each move: `limit` is the stop before it, `actual` the new one."""
     found = []
+
+    def away(price, before):
+        return price < before if mine.trade.direction == "long" else price > before
+
     for number, tranche in enumerate(mine.trade.tranches):
-        before = None
+        made = []
         for move in mine.moves(tranche):
-            at, price = move.effective_at, move.price
-            why = None
+            at, price, cause = move.effective_at, move.price, f"stop:{move.id}"
+            before, why = _stop_before(mine, tranche, move, made), None
             if before is None:
-                before, why = mine.original(tranche, facts.entered_by(tranche, end_of(at)))
+                entries = facts.entered_by(tranche, end_of(at))
+                before, why = mine.original(tranche, entries, move.history)
+                if not why and away(price, before):
+                    earlier = _original_before_merge(mine, tranche, move)
+                    if earlier:
+                        original, why = mine.usable(earlier, tranche, entries)
+                        if not why and not away(price, original):
+                            before = original
+            status, missing = CANNOT, (why,)
             if not why and not facts.held(tranche, end_of(at))[0]:
                 # most likely typed afterwards without its time; whether it counts is not known
                 missing = ("the time of the stop move: no shares were held then",)
-                check = Check("stopMoved", CANNOT, at, before, price, missing, number)
-            elif why:
-                check = Check("stopMoved", CANNOT, at, None, price, (why,), number)
-            else:
-                worse = price < before if mine.trade.direction == "long" else price > before
-                status = BREAK if worse else OK
-                check = Check("stopMoved", status, at, before, price, tranche=number)
-            found.append(check)
-            # after two histories were merged, no stop among them is certain
+            elif not why:
+                status, missing = BREAK if away(price, before) else OK, ()
+            found.append(
+                Check("stopMoved", status, at, before, price, missing, number, cause=cause)
+            )
+            # while two merged histories disagree, no stop among them is certain
             if tranche.key not in mine.disputed:
-                before = price
+                made.append(move)
     return found
 
 
+def _merges(stops):
+    return {s.history: (s.merged_into, s.merged_at) for s in stops if s.history}
+
+
+def _original_before_merge(mine, tranche, move):
+    """The original until an entry with another one came in, if the move was made before that.
+
+    A correction after such a merge chooses between the two, and was not yet there for this move.
+    Where both were the same, a correction is an ordinary one and counts from the start.
+    """
+    stops = mine.stops[tranche.key]
+    merges = _merges(stops)
+    arrivals = [(_arrival(merges, history, move.history), history) for history in merges]
+    for came, history in sorted((a for a in arrivals if a[0]), key=lambda a: a[0]):
+        own = [s for s in stops if s.history == move.history and s.entered_at < came]
+        mine_then = effective_original(own)
+        theirs = effective_original([s for s in stops if s.history == history])
+        if came > move.entered_at and mine_then and theirs and mine_then.price != theirs.price:
+            return mine_then
+    return None
+
+
+def _stop_before(mine, tranche, move, made):
+    """The last move before this one in the same history, or None if it is the first."""
+    own = [m for m in made if m.history == move.history]
+    if own:
+        return own[-1].price
+    # made after a merge, it follows what the merge brought, unless corrected since
+    stops = mine.stops[tranche.key]
+    merges = _merges(stops)
+    corrected = [
+        s.entered_at for s in stops if s.kind == "correction" and s.history == move.history
+    ]
+    brought = [
+        m
+        for m in made
+        if (came := _arrival(merges, m.history, move.history)) and came < move.entered_at
+        if not any(came < c < move.entered_at for c in corrected)
+    ]
+    return brought[-1].price if brought else None
+
+
+def _arrival(merges, history, target):
+    """When one history became part of another, perhaps over several merges; None if never.
+
+    `target` is None for the entry as it is now, which every history has reached.
+    """
+    at = None
+    while history in merges:
+        history, at = merges[history]
+        if history == target:
+            return at
+    return at if target is None else None
+
+
 def banned(facts, mine, number):
-    """The first fill inside a ban, under the ticker's name of today or an earlier one."""
-    moments = facts.moments(mine.trade.tranches[number])
+    """The first fill inside a ban, under any name the ticker has had."""
+    moments, names = facts.moments(mine.trade.tranches[number]), facts.names(mine)
     for moment in moments:
-        if any(banned_by(facts.bans, symbol, moment.at) for symbol in mine.symbols):
+        if any(banned_by(facts.bans, name, moment.at) for name in names):
             return Check("bannedTicker", BREAK, moment.at, tranche=number)
     return Check("bannedTicker", OK, moments[0].at, tranche=number)
 
@@ -118,12 +182,10 @@ def add_to_loser(facts, mine, number):
 def re_entry(facts, mine):
     """Days since the last losing close of the same ticker; the 7th day is still too early."""
     moment = facts.opened(mine)
-    tickers = {ticker_key(symbol) for symbol in mine.symbols}
     losses = [
         facts.closed(t)
-        for t in facts.same_account(mine)
-        if t is not mine and not t.trade.is_open and t.net_before(event_day(moment)) < 0
-        if tickers & {ticker_key(symbol) for symbol in t.symbols} and facts.closed(t) <= moment
+        for t in facts.closed_in(mine, mine.keys)
+        if t is not mine and facts.closed(t) <= moment and t.net_before(event_day(moment)) < 0
     ]
     if not losses:
         return Check("reEntry", OK, moment.at, RE_ENTRY_DAYS)

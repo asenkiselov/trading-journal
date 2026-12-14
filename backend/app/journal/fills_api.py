@@ -10,6 +10,8 @@ from app.journal.grouping import group, trade_date
 from app.journal.models import FillAdjustment, FillRecord, StopEvent, TrancheRow
 from app.journal.rebuild import rebuild
 from app.models import now
+from app.rules import carry
+from app.rules.breaks import refresh
 
 router = APIRouter(prefix="/api/fills")
 
@@ -107,6 +109,7 @@ def add_fill(body: schemas.NewFill, db: Db, owner: Owner):
     db.flush()
     rebuild(db, owner.id, *position)
     answer = {"id": str(record.id), "tradeId": _holding(db, owner.id, record.id)}
+    refresh(db, owner.id)
     db.commit()
     return answer
 
@@ -122,12 +125,13 @@ def adjust_fill(fill_id: uuid.UUID, body: schemas.Adjustment, db: Db, owner: Own
     db.add(adjustment)
     db.flush()
     rebuild(db, owner.id, *position)
+    refresh(db, owner.id)
     db.commit()
     return {"id": str(adjustment.id)}
 
 
-def _move_stops_to_synced_copy(db, owner_id, manual):
-    """A fill typed in and then synced: its stops belong to the synced one."""
+def _hand_over_to_synced_copy(db, owner_id, manual):
+    """A fill typed in and then synced: its breaks and stops belong to the synced one."""
     records = {r.id: r for r in db.scalars(store.owned(FillRecord, owner_id))}
     adjustments = store.adjustments_by_fill(db, owner_id)
     fills = {i: store.as_fill(r, adjustments.get(i, ())) for i, r in records.items()}
@@ -141,6 +145,7 @@ def _move_stops_to_synced_copy(db, owner_id, manual):
     if not mine or len(holding) != 1 or mine is holding[0]:
         return  # rebuilding will say that a stop was left behind
     theirs = holding[0]
+    carry.merge_entries(db, owner_id, mine.id, theirs.id, theirs.trade_id)
     events = store.owned(StopEvent, owner_id)
     if db.scalars(events.where(StopEvent.tranche_id == theirs.id).limit(1)).first():
         return  # the synced entry has stops of its own
@@ -157,9 +162,10 @@ def void_fill(fill_id: uuid.UUID, body: schemas.Void, db: Db, owner: Owner):
         raise HTTPException(409, "Only a fill added by hand can be voided.")
     if record.voided_at:
         raise HTTPException(409, "The fill is already voided.")
-    _move_stops_to_synced_copy(db, owner.id, record)
+    _hand_over_to_synced_copy(db, owner.id, record)
     record.voided_at, record.void_reason = now(), body.reason
     db.flush()
     rebuild(db, owner.id, *store.position_of(record))
+    refresh(db, owner.id)
     db.commit()
     return {"id": str(record.id)}

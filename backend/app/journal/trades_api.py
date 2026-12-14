@@ -21,6 +21,7 @@ from app.journal.models import (
 )
 from app.journal.rebuild import rebuild
 from app.models import now
+from app.rules.breaks import refresh
 
 router = APIRouter(prefix="/api")
 
@@ -127,6 +128,8 @@ def change_trade(trade_id: UUID, change: schemas.TradeChange, db: Db, owner: Own
         _mark_reviewed(db, owner.id, journal, row)
     row.conflict = conflict or None
     db.flush()
+    if sent & {"setup_id", "no_plan"}:
+        refresh(db, owner.id)
     answer = views.Journal(db, owner.id).detail(row)
     db.commit()
     return answer
@@ -172,6 +175,7 @@ def void_trade(trade_id: UUID, body: schemas.Void, db: Db, owner: Owner):
         record.voided_at, record.void_trade_id = row.voided_at, row.id
     db.flush()
     rebuild(db, owner.id, *position)
+    refresh(db, owner.id)
     answer = views.Journal(db, owner.id).detail(row)
     db.commit()
     return answer
@@ -227,6 +231,7 @@ def _add_stop(db, owner, trade_row, row, kind, price, at: datetime, reason=None)
         settle_stops(db, owner.id, trade_row, row.id)
     db.flush()
     db.refresh(event)
+    refresh(db, owner.id)
     answer = views.stop_view(event)
     db.commit()
     return answer

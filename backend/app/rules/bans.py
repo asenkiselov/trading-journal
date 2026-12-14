@@ -1,10 +1,12 @@
 """Which ban, if any, an entry falls under (RUL-P0-009, 016)."""
 
 import re
+from functools import lru_cache
 
 from app.journal.grouping import trade_date
 
 
+@lru_cache(maxsize=4096)
 def ticker_key(symbol):
     """One spelling for a ticker: brokers write a share class as "X B", "X.B" or "X-B"."""
     return re.sub(r"[^A-Z0-9]+", " ", symbol.upper()).strip()

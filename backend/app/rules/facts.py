@@ -4,13 +4,17 @@ Pure: no database, no clock. A value that is missing is said to be missing, neve
 """
 
 import uuid
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from functools import cached_property
+from itertools import accumulate
 from typing import NamedTuple
 
 from app.journal.grouping import Trade, trade_date
 from app.journal.results import ZERO, effective_original
+from app.rules.bans import ticker_key
 from app.rules.limits import LimitHistory
 
 OK, BREAK = "ok", "break"
@@ -43,6 +47,8 @@ class Check:
     tranche: int | None = None  # which entry (0) or add, when the check is about one
     entered_late: bool = False  # the stop was typed in after the day of the entry
     retrospective: bool = False  # from before the first limits were saved
+    # what the result is about: "trade", "entry:<tranche row>" or "stop:<stop event>"
+    cause: str = "trade"
 
 
 @dataclass(frozen=True)
@@ -53,6 +59,18 @@ class StopFact:
     entered_at: datetime
     confirmed: bool = True
     estimated: bool = False
+    id: uuid.UUID | None = None
+    history: uuid.UUID | None = None  # the entry it was made on, if merged into this one
+    merged_into: uuid.UUID | None = None
+    merged_at: datetime | None = None
+
+
+class Rename(NamedTuple):
+    """The broker gave a ticker a new name; both as ticker_key spells them."""
+
+    old: str
+    new: str
+    after: Moment  # the last execution recorded under the old name
 
 
 @dataclass
@@ -66,10 +84,15 @@ class TradeFacts:
     no_plan: bool = False
     borrow: list[tuple[date, Decimal]] = field(default_factory=list)
     former: tuple[str, ...] = ()  # what the ticker was called before the broker renamed it
+    rows: dict = field(default_factory=dict)  # tranche key -> its row id
 
     @property
     def symbols(self):
         return (self.trade.symbol, *self.former)
+
+    @property
+    def keys(self):
+        return {ticker_key(symbol) for symbol in self.symbols}
 
     def net_before(self, day):
         """The result as known at the start of `day`: later borrow fees were not charged yet."""
@@ -79,14 +102,23 @@ class TradeFacts:
     def account(self):
         return (self.trade.broker, self.trade.account)
 
-    def original(self, tranche, entries=None):
+    def cause(self, tranche):
+        return f"entry:{self.rows.get(tranche.key, tranche.key)}"
+
+    def original(self, tranche, entries=None, history=None):
         """(original stop price, None) or (None, why it is not known).
 
         `entries` are the parts of the order filled by the moment looked at; else all.
+        `history`: the stop as it was on an entry that was merged into this one.
         """
+        given = self.stops[tranche.key]
+        stop = effective_original([s for s in given if s.history == history])
+        return self.usable(stop or effective_original(given), tranche, entries)
+
+    def usable(self, stop, tranche, entries=None):
+        """(its price, None) or (None, why it cannot be used as the original stop)."""
         entries = entries or tranche.entries
         shares = sum((e.quantity for e in entries), ZERO)
-        stop = effective_original(self.stops[tranche.key])
         name = f"the stop of {self.trade.symbol}"
         if stop is None:
             return None, f"{name} is not set"
@@ -131,16 +163,23 @@ class Facts:
     sectors: dict  # ticker key -> sector
     limits: LimitHistory
     bans: list = field(default_factory=list)
+    renames: list[Rename] = field(default_factory=list)
     synced_at: datetime | None = None  # when the last good sync started
 
     def __post_init__(self):
         # rows come from the database in any order; results must not depend on it
         self.trades = sorted(self.trades, key=self.opened)
 
-    def moment(self, fill_id):
-        fill = self.fills[fill_id]
+    @cached_property
+    def _moments(self):
         # in UTC, so that time between two moments is real time also when clocks change
-        return Moment(fill.executed_at.astimezone(UTC), fill.execution_ref, str(fill.id))
+        return {
+            i: Moment(fill.executed_at.astimezone(UTC), fill.execution_ref, str(fill.id))
+            for i, fill in self.fills.items()
+        }
+
+    def moment(self, fill_id):
+        return self._moments[fill_id]
 
     def moments(self, tranche):
         """Of each fill that made the entry, in order."""
@@ -153,6 +192,13 @@ class Facts:
 
     def opened(self, mine):
         return self.moment(mine.trade.opening_fill_id)
+
+    def names(self, mine):
+        """The ticker's own names, and those it had before, if the trade came after the change."""
+        found, opened = set(mine.keys), self.opened(mine)
+        while more := {r.old for r in self.renames if r.new in found and r.after < opened} - found:
+            found |= more
+        return found
 
     def closed(self, mine):
         """The moment of the last exit, or None while shares are held."""
@@ -176,15 +222,128 @@ class Facts:
     def same_account(self, mine):
         return [t for t in self.trades if t.account == mine.account]
 
+    @cached_property
+    def _accounts(self):
+        found = {}
+        for trade in self.trades:
+            found.setdefault(trade.account, []).append(trade)
+        return {
+            account: _Account(self, trades, self.borrow.get(account, []))
+            for account, trades in found.items()
+        }
+
     def open_trades(self, mine, moment):
         """The trades open in the same account at that moment, this one among them."""
-        return [t for t in self.same_account(mine) if self.is_open(t, moment)]
+        return self._accounts[mine.account].open_at(moment)
+
+    def opened_that_day(self, mine, moment):
+        """How many trades the account had opened that US Eastern day by that moment."""
+        account = self._accounts[mine.account]
+        return bisect_right(account.opened, moment) - bisect_left(
+            account.opened_days, event_day(moment)
+        )
+
+    def closes(self, mine, moment, last):
+        """The last few closes by that moment: (when, the result as known that day)."""
+        account = self._accounts[mine.account]
+        end = bisect_right(account.closed, moment)
+        # a trade closes after it opened, so `mine` is never among them when it is opened
+        return [
+            (account.closed[i], account.closed_trades[i].net_before(event_day(moment)))
+            for i in range(max(0, end - last), end)
+        ]
+
+    def closed_in(self, mine, names):
+        """Closed trades of the same account in any of these tickers."""
+        by_ticker = self._accounts[mine.account].by_ticker
+        return [t for name in names for t in by_ticker.get(name, ())]
+
+    def booked(self, mine, start, moment):
+        """Results and commissions of the other trades, from that day until that moment.
+
+        Less the borrow fees of the account; that of the day itself is charged after it ends.
+        """
+        account, today = self._accounts[mine.account], event_day(moment)
+        own = sum(
+            (
+                amount
+                for at, amount in self.bookings(mine)
+                if at <= moment and event_day(at) >= start
+            ),
+            ZERO,
+        )
+        return (
+            account.booked.between(start, moment)
+            - own
+            - account.fees.between(start, today - timedelta(days=1))
+        )
+
+    def bookings(self, mine):
+        """Each change of the account by one trade: (when, amount)."""
+        sign = 1 if mine.trade.direction == "long" else -1
+        for tranche in mine.trade.tranches:
+            for entry in tranche.entries:
+                yield self.moment(entry.fill_id), -entry.commission
+            for match in tranche.matches:
+                gained = sign * (match.exit_price - match.entry_price) * match.quantity
+                yield self.moment(match.exit_fill_id), gained - match.exit_commission
 
     def account_value(self, mine, day):
         """The broker's value of the latest day before `day`, or None."""
         days = self.values.get(mine.account, {})
-        near = [d for d in days if day - STALE <= d < day]
-        return days[max(near)] if near else None
+        near = (day - timedelta(days=n) for n in range(1, STALE.days + 1))
+        return next((days[d] for d in near if d in days), None)
+
+
+class _Sums:
+    """Amounts in order of time, added up once, so that any stretch is one subtraction."""
+
+    def __init__(self, dated):
+        """`dated`: (day, position in time, amount)"""
+        dated = sorted(dated, key=lambda item: item[1])
+        self.days = [day for day, _, _ in dated]
+        self.places = [place for _, place, _ in dated]
+        self.totals = [ZERO, *accumulate(amount for _, _, amount in dated)]
+
+    def between(self, first_day, last_place):
+        start, end = bisect_left(self.days, first_day), bisect_right(self.places, last_place)
+        return self.totals[end] - self.totals[start] if end > start else ZERO
+
+
+class _Account:
+    """One account's trades, put in order once. Every list here goes by time."""
+
+    def __init__(self, facts, trades, borrow):
+        self.opened = [facts.opened(t) for t in trades]
+        self.opened_days = [event_day(o) for o in self.opened]
+        done = sorted(
+            ((facts.closed(t), t) for t in trades if not t.trade.is_open), key=lambda pair: pair[0]
+        )
+        self.closed, self.closed_trades = [c for c, _ in done], [t for _, t in done]
+        self.by_ticker = {}
+        for _, trade in done:
+            for name in trade.keys:
+                self.by_ticker.setdefault(name, []).append(trade)
+        self.booked = _Sums(
+            (event_day(at), at, amount) for t in trades for at, amount in facts.bookings(t)
+        )
+        self.fees = _Sums((day, day, amount) for day, amount in borrow)
+        self._follow(trades, done)
+
+    def _follow(self, trades, done):
+        """The open trades after each opening and each close."""
+        # one fill can close a trade and open the next: the close comes first
+        events = [(at, 0, t) for at, t in done]
+        events += [(at, 1, t) for at, t in zip(self.opened, trades, strict=True)]
+        self.changed, self.open_after, now_open = [], [], []
+        for at, opening, trade in sorted(events, key=lambda e: e[:2]):
+            now_open = [*now_open, trade] if opening else [t for t in now_open if t is not trade]
+            self.changed.append(at)
+            self.open_after.append(now_open)
+
+    def open_at(self, moment):
+        index = bisect_right(self.changed, moment)
+        return self.open_after[index - 1] if index else []
 
 
 def judge_count(rule, moment, limit, count, at_most=None, missing=()):

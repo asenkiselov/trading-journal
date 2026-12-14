@@ -15,6 +15,7 @@ from app.journal.deps import Db, Owner, fetch
 from app.journal.models import Setup
 from app.journal.schemas import Input, Notes
 from app.journal.views import number
+from app.rules.breaks import refresh
 
 router = APIRouter(prefix="/api/import")
 
@@ -227,6 +228,7 @@ def apply_import(body: Confirm, db: Db, owner: Owner):
         # nothing left to do, as when Apply is pressed twice
         return _view(plan)
     apply(db, owner.id, plan)
+    refresh(db, owner.id)
     answer = _view(Plan(db, owner.id))
     db.commit()
     return answer

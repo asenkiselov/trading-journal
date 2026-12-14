@@ -6,7 +6,7 @@ time or by order numbers. The caller commits; a failure leaves everything as it 
 
 from datetime import UTC, datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from app.journal.grouping import group
 from app.journal.models import (
@@ -18,6 +18,8 @@ from app.journal.models import (
 )
 from app.journal.results import effective_original
 from app.journal.store import as_stop, in_position, load_fills, lock, owned
+from app.rules import carry
+from app.rules.models import BreakRow, MergedStop
 
 
 def rebuild(db, owner_id, broker, account, symbol):
@@ -68,9 +70,11 @@ def rebuild(db, owner_id, broker, account, symbol):
         if index is not None:
             _carry(row, rows[index])
             _move_tags_and_screenshots(db, owner_id, row, rows[index])
+            carry.merge_trades(db, owner_id, row.id, rows[index].id)
     parked = {row.id for index, row in merged if index is None and _added_to(db, owner_id, row)}
     tranche_rows = [t for t in tranche_rows if t.trade_id not in parked]
     _place_tranches(db, owner_id, position, trades, rows, tranche_rows)
+    carry.follow_entries(db, owner_id)
     for _, row in merged:
         if row.id not in parked:
             db.delete(row)
@@ -82,6 +86,8 @@ def _added_to(db, owner_id, row):
     if row.setup_id or row.notes or row.no_plan or row.conflict:
         return True
     if row.exit_reason_id or row.lesson:
+        return True
+    if carry.has_reason(db, owner_id, BreakRow.trade_id == row.id):
         return True
     for model in (TradeMistakeTag, Attachment):
         held = select(model.trade_id).where(model.owner_id == owner_id, model.trade_id == row.id)
@@ -227,21 +233,44 @@ def _place_tranches(db, owner_id, position, trades, rows, existing):
     db.flush()
 
 
+def _remember_origin(db, owner_id, row, target, stops, first):
+    """Stops of two entries in one list: a later check must not read them as one history.
+
+    `first`: the entry had no stops yet, so these simply become its own.
+    """
+    if first:
+        db.execute(
+            update(MergedStop)
+            .where(MergedStop.owner_id == owner_id, MergedStop.into_tranche == row.id)
+            .values(into_tranche=target.id)
+        )
+        return
+    query = owned(MergedStop, owner_id).where(MergedStop.stop_id.in_([s.id for s in stops]))
+    known = {m.stop_id for m in db.scalars(query)}
+    # compared with when stops were entered, so it must come from the same clock: the database's
+    at = db.scalar(select(func.clock_timestamp()))
+    merge = {"from_tranche": row.id, "into_tranche": target.id, "merged_at": at}
+    for stop in stops:
+        if stop.id not in known:
+            db.add(MergedStop(owner_id=owner_id, stop_id=stop.id, **merge))
+
+
 def _retire(db, owner_id, row, wanted, placed, trades, rows):
-    """An entry with no counterpart: its stops move to the entry that absorbed it, or wait."""
+    """An entry with no counterpart: what the user added moves to the entry that absorbed it,
+    or waits.
+    """
 
     def history(tranche_id):
         query = owned(StopEvent, owner_id).where(StopEvent.tranche_id == tranche_id)
         return db.scalars(query.order_by(StopEvent.seq)).all()
 
     stops = history(row.id)
-    if not stops:
-        db.delete(row)
-        return
     absorbed = [i for i, (_, _, fill_ids) in enumerate(wanted) if set(row.fill_ids) & set(fill_ids)]
     if absorbed:
         target, trade_row = placed[absorbed[0]], wanted[absorbed[0]][0]
-        chosen = [effective_original([as_stop(s) for s in h]) for h in (stops, history(target.id))]
+        theirs = history(target.id)
+        _remember_origin(db, owner_id, row, target, stops, first=not theirs)
+        chosen = [effective_original([as_stop(s) for s in h]) for h in (stops, theirs)]
         prices = {stop.price for stop in chosen if stop}
         if len(prices) > 1:
             _record(trade_row, "stops", _disagreement(target.id, prices))
@@ -250,6 +279,11 @@ def _retire(db, owner_id, row, wanted, placed, trades, rows):
             .where(StopEvent.owner_id == owner_id, StopEvent.tranche_id == row.id)
             .values(tranche_id=target.id)
         )
+        carry.merge_entries(db, owner_id, row.id, target.id, trade_row.id)
+        db.delete(row)
+    elif not stops and not carry.has_reason(
+        db, owner_id, BreakRow.cause == carry.entry_cause(row.id)
+    ):
         db.delete(row)
     elif row.trade_id:
         # its fills only close something now; keep the stops in case it comes back
@@ -258,6 +292,6 @@ def _retire(db, owner_id, row, wanted, placed, trades, rows):
             for trade, trade_row in zip(trades, rows, strict=True)
             if set(row.fill_ids) & {str(i) for i in trade.fill_ids}
         ] or [r for r in rows if r.id == row.trade_id]  # else the trade it was part of
-        if holding:
+        if holding and stops:
             _record(holding[0], "stops", _disagreement(None, {s.price for s in stops}))
         row.trade_id = None

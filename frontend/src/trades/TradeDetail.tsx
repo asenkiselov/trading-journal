@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { request } from '@/api';
 import { easternTime } from '@/easternTime';
+import { TradeChecks } from '@/breaks/TradeChecks';
 import { Amount } from '@/Amount';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -137,6 +138,7 @@ export function TradeDetail({ id }: { id: string }) {
       </Card>
       {data.status !== 'voided' && <CompleteTrade trade={data} stale={!!error} onSaved={set} />}
       <TrancheTable trade={data} stale={stale} reload={reload} />
+      <TradeChecks tradeId={data.id} />
       <ReviewPanel trade={data} stale={stale} onSaved={set} />
       <Screenshots trade={data} stale={stale} reload={reload} />
       <div className="flex flex-wrap items-center justify-between gap-2">

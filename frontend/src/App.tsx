@@ -3,6 +3,7 @@ import { AccountPage } from './account/AccountPage';
 import { api, whenSignedOut } from './api';
 import { clearDrafts } from './trades/drafts';
 import { useRoute } from './routes';
+import { BreaksPage } from './breaks/BreaksPage';
 import { BackupWarning } from './backup/BackupWarning';
 import { ImportPage } from './import/ImportPage';
 import { Lists } from './lists/Lists';
@@ -29,6 +30,7 @@ function Journal() {
         {route.page === 'import' && <ImportPage />}
         {route.page === 'account' && <AccountPage />}
         {route.page === 'limits' && <LimitsPage />}
+        {route.page === 'breaks' && <BreaksPage />}
       </div>
     </div>
   );

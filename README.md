@@ -111,8 +111,23 @@ checked against a limit.
 - **Sectors**: one per ticker, for the limit on positions per sector.
 
 Each check ends as `ok`, `break`, `cannot_evaluate` (something it needs is missing, such as a stop, a
-sector or the account value) or `not_checked` (no limit is set). For now the results are only in the
-API; no screen shows them yet. The app records and checks; it never places or blocks orders.
+sector or the account value) or `not_checked` (no limit is set). The app records and checks; it never
+places or blocks orders.
+
+## Broken rules
+
+Every broken rule is listed on the **Breaks** screen and on its trade, with your limit and your actual
+figure. The journal is checked again after every sync and every edit.
+
+- **Unexplained** until you write why. You can reword a reason but not empty it, and a break cannot be
+  dismissed. The menu shows how many wait for a reason.
+- **Cleared by correction**: the data changed and the rule was not broken after all, for example when a
+  forgotten stop was typed in or a wrong execution corrected. It stays in the history with its reason.
+  A value that is only missing clears nothing.
+- **Retrospective**: from before your first saved limits. These follow your current limits and need no
+  reason.
+- **Could not be checked**: something is missing. This is never counted as a pass. For trades from
+  before your first limits it is shown only on the trade itself.
 
 ## Importing your old trade log
 Once, to bring setups, stops and notes from a spreadsheet onto the trades the broker already brought in.
@@ -206,6 +221,8 @@ Every route needs a signed-in session. Money, prices and quantities are sent and
 | `POST /api/rules/bans`, `POST /api/rules/bans/{id}/end` | Ban a ticker; end the ban early |
 | `PUT /api/rules/sectors` | Give a ticker its sector |
 | `GET /api/rules/checks?tradeId=` | One trade checked against the limits in force at the time |
+| `GET /api/breaks?status=&tradeId=` | Broken rules, how many wait for a reason, and what could not be checked |
+| `PUT /api/breaks/{id}/reason` | Write or reword the reason |
 | `POST /api/sync`, `GET /api/sync/status` | Ask for a sync; see the last one and its warnings |
 | `GET /api/backup/status` | When the journal was last backed up |
 | `GET /api/import`, `POST /api/import/workbook`, `POST /api/import/apply` | Import the trade log: state and report, upload, apply |

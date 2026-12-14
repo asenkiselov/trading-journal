@@ -8,6 +8,7 @@ test('addresses for the list, one trade and the setups', () => {
   expect(parseRoute('#/setups')).toEqual({ page: 'lists' });
   expect(parseRoute('#/sync')).toEqual({ page: 'sync' });
   expect(parseRoute('#/limits')).toEqual({ page: 'limits' });
+  expect(parseRoute('#/breaks')).toEqual({ page: 'breaks' });
   expect(parseRoute(tradeHref('abc'))).toEqual({ page: 'trade', id: 'abc' });
 });
 

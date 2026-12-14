@@ -1,5 +1,6 @@
 """Made-up trades and settings for the checks. No figure here is anyone's own limit."""
 
+import uuid
 from datetime import date, timedelta
 
 from app.journal.grouping import group
@@ -27,6 +28,7 @@ def stop(price, kind="original", at=0, entered=None, confirmed=True, estimated=F
         entered_at=START + timedelta(days=at if entered is None else entered),
         confirmed=confirmed,
         estimated=estimated,
+        id=uuid.uuid4(),
     )
 
 
