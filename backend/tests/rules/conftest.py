@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.journal.store import lock
 from app.models import now
-from app.rules import breaks
+from app.rules import breaks, evaluate
 from app.rules.models import BreakRow, LimitSet
 from tests.journal.conftest import ann, api, other_api  # noqa: F401 - shared fixtures
 from tests.sync.conftest import connection, ingest  # noqa: F401
@@ -95,3 +95,13 @@ def explain(db):
         db.commit()
 
     return explain
+
+
+@pytest.fixture(autouse=True)
+def before_plans(request, monkeypatch):
+    """These tests are about the rules without plans: accounts keep the setup rule.
+
+    The plan rule (D8a-1) is tested in test_plan_checks, tests/plans and `with_plans` tests.
+    """
+    if "with_plans" not in request.keywords:
+        monkeypatch.setattr(evaluate, "WITHOUT_START", None)

@@ -59,7 +59,11 @@ test('break a rule, explain it, correct the data (RUL-P0-017 to 019)', async ({ 
   // explained from the list, by keyboard
   await page.getByTestId('nav-breaks').click();
   await expect(page.getByTestId('nav-breaks-count')).toBeVisible();
-  const row = page.getByTestId('break-row').filter({ hasText: symbol });
+  // the trade also has no plan; this is about the stop
+  const row = page
+    .getByTestId('break-row')
+    .filter({ hasText: symbol })
+    .filter({ hasText: 'Stop too far from the entry' });
   await expect(row).toContainText('Unexplained');
   await accessible(page, 'breaks');
   await row.getByTestId('break-save').click();

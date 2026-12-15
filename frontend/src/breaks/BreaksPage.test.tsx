@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { SideMenu } from '@/SideMenu';
 import { server } from '@/test/server';
 import { BreaksPage } from './BreaksPage';
-import { figure } from './names';
+import { figure, figureNames, ruleOf } from './names';
 import type { Break, BreakList } from './types';
 
 afterEach(() => {
@@ -180,4 +180,10 @@ test('long figures are cut, but never so that a break looks like the limit', () 
   expect(figure('1', 'days', '7')).toBe('1 day');
   expect(figure('5', 'hours', '24')).toBe('5 hours');
   expect(figure(null, 'count', null)).toBe('—');
+});
+
+test('the plan rules have plain names', () => {
+  expect(ruleOf('planFail').broken).toBe('Entered a plan that failed');
+  expect(ruleOf('planTooSoon').broken).toBe('Entered less than 24 hours after the plan');
+  expect(figureNames('planTooSoon')).toEqual(['Wait at least', 'Waited']);
 });

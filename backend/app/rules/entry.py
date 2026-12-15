@@ -11,6 +11,7 @@ from app.rules.bans import banned_by
 from app.rules.facts import (
     BREAK,
     CANNOT,
+    NOT_CHECKED,
     OK,
     Check,
     cost_of,
@@ -20,6 +21,7 @@ from app.rules.facts import (
 )
 
 RE_ENTRY_DAYS = 7
+WAIT = timedelta(hours=24)  # D-023: from the plan to the first fill
 
 
 def no_stop(facts, mine, number):
@@ -195,9 +197,34 @@ def re_entry(facts, mine):
 
 
 def no_plan(facts, mine):
+    """Before the plans start: a confirmed setup, or the user's "no plan" mark.
+
+    From then on: a linked plan (PLAN-P0-009). The mark is a break either way.
+    """
     at = facts.opened(mine).at
+    if facts.plans_since is not None and at >= facts.plans_since:
+        return Check("noPlan", OK if mine.plan and not mine.no_plan else BREAK, at)
     if mine.no_plan:
         return Check("noPlan", BREAK, at)
     if mine.has_setup:
         return Check("noPlan", OK, at)
     return Check("noPlan", CANNOT, at, missing=('a setup, or "no plan"',))
+
+
+def plan_fail(facts, mine):
+    """The plan in force at the first fill said FAIL (D-023)."""
+    at = facts.opened(mine).at
+    if mine.plan is None:
+        return Check("planFail", NOT_CHECKED, at)
+    return Check("planFail", BREAK if mine.plan.verdict == "FAIL" else OK, at)
+
+
+def plan_too_soon(facts, mine):
+    """`actual`: whole hours from the plan (an agent's: its upload) to the first fill."""
+    at = facts.opened(mine).at
+    if mine.plan is None:
+        return Check("planTooSoon", NOT_CHECKED, at)
+    waited = at - mine.plan.identified_at
+    hours = int(WAIT.total_seconds() // 3600)
+    actual = int(waited.total_seconds() // 3600)
+    return Check("planTooSoon", BREAK if waited < WAIT else OK, at, hours, actual)

@@ -141,6 +141,32 @@ break (at least 30), and win rate × win/loss ratio over the last 20 closed trad
 that cannot be confirmed, for example after a failed check or a week without a sync, is "not certain".
 You switch the tier yourself.
 
+## Watchlist and plans
+The **Watchlist** holds tickers with a direction, a status (WATCH, NOT YET or NO), a pivot, an alert
+price, a note and a date. Every change is kept and can be seen under History.
+
+A **plan** is made before the money moves: ticker, direction, account, setup, entry, stop, verdict
+(FAIL or CONDITIONAL PASS), conditions and an analysis note.
+
+- **Sized by the app**: shares = the lower of (account value × risk per trade ÷ distance to the stop)
+  and (account value × position size ÷ entry), rounded down, with 2R and 3R. Without an account value
+  or limits the plan is saved without a size and says why.
+- **Previewed**: the form and the plan show every limit a trade on it would break now, including room
+  already used today and a banned ticker.
+- **Timed by the app**: the time a plan was saved cannot be typed or sent. Changes before entry add a
+  version; they do not restart the 24 hours. Once a plan is linked to a trade it is frozen.
+- **Expiry**: a plan that was never used expires at the end of the 10th US trading day after it was
+  saved. Cancelled and expired plans are never linked.
+- **Agents' plans** count only once you accept them, and only if that was before the first fill. Their
+  24 hours run from the upload.
+- **Linked by itself**: a new trade gets the newest open plan for its ticker, direction and account
+  that was saved before its first fill. On the trade you can choose another earlier plan or none. The
+  plan's setup and stop are offered there; they count only once you confirm them. A plan you unlink,
+  or whose trade you void, is not given to another trade by itself, but you can still choose it or
+  cancel it. Expiry is judged at the trade's first fill, as a sync can bring the fill days later.
+- **Plan rules**: from the day plans came in, a trade with no linked plan, a plan with a FAIL verdict,
+  or a first fill less than 24 hours after the plan is a break. Earlier trades keep the setup rule.
+
 ## Importing your old trade log
 Once, to bring setups, stops and notes from a spreadsheet onto the trades the broker already brought in.
 The app reads the sheet `Trade Log` with the columns `#`, `Ticker`, `Setup`, `Entry Date`,
@@ -235,6 +261,11 @@ Every route needs a signed-in session. Money, prices and quantities are sent and
 | `GET /api/rules/checks?tradeId=` | One trade checked against the limits in force at the time |
 | `GET /api/rules/room` | Room for a new trade today, per account |
 | `GET /api/rules/progress` | Days without a break and the result test, toward the normal tier |
+| `GET/POST /api/watchlist`, `PATCH /api/watchlist/{id}`, `GET .../history` | The watchlist and every change to it |
+| `GET/POST /api/plans`, `GET/PUT /api/plans/{id}` | Plans with their versions and preview; a change adds a version |
+| `POST /api/plans/size` | Size and preview a plan without saving it |
+| `POST /api/plans/{id}/cancel`, `POST /api/plans/{id}/accept` | Cancel a plan; accept an agent's plan |
+| `GET/PUT /api/trades/{id}/plan`, `POST .../plan/confirm-stop` | A trade's plan, the others it could have, its suggestions |
 | `GET /api/breaks?status=&tradeId=` | Broken rules, how many wait for a reason, and what could not be checked |
 | `PUT /api/breaks/{id}/reason` | Write or reword the reason |
 | `POST /api/sync`, `GET /api/sync/status` | Ask for a sync; see the last one and its warnings |

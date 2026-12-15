@@ -73,6 +73,14 @@ class Rename(NamedTuple):
     after: Moment  # the last execution recorded under the old name
 
 
+@dataclass(frozen=True)
+class PlanFact:
+    """The plan that covers a trade: the version saved last before the first fill."""
+
+    verdict: str  # FAIL or CONDITIONAL_PASS
+    identified_at: datetime  # for an agent's plan, when it was uploaded
+
+
 @dataclass
 class TradeFacts:
     id: uuid.UUID
@@ -85,6 +93,7 @@ class TradeFacts:
     borrow: list[tuple[date, Decimal]] = field(default_factory=list)
     former: tuple[str, ...] = ()  # what the ticker was called before the broker renamed it
     rows: dict = field(default_factory=dict)  # tranche key -> its row id
+    plan: PlanFact | None = None
 
     @property
     def symbols(self):
@@ -165,6 +174,8 @@ class Facts:
     bans: list = field(default_factory=list)
     renames: list[Rename] = field(default_factory=list)
     synced_at: datetime | None = None  # when the last good sync started
+    # trades opened from then on need a linked plan; None: none does (D8a-1)
+    plans_since: datetime | None = None
 
     def __post_init__(self):
         # rows come from the database in any order; results must not depend on it
