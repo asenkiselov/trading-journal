@@ -39,6 +39,12 @@ const RULES: Record<string, Rule> = {
     figures: ['Wait more than', 'Waited'],
   },
   noPlan: { name: 'Trade has a plan', broken: 'No plan' },
+  planFail: { name: 'Plan passed', broken: 'Entered a plan that failed' },
+  planTooSoon: {
+    name: '24 hours after the plan',
+    broken: 'Entered less than 24 hours after the plan',
+    figures: ['Wait at least', 'Waited'],
+  },
   lossPerDay: { name: 'Loss limit per day', broken: 'New trade after the daily loss limit' },
   lossPerWeek: { name: 'Loss limit per week', broken: 'New trade after the weekly loss limit' },
   lossPerMonth: { name: 'Loss limit per month', broken: 'New trade after the monthly loss limit' },

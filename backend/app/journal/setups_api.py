@@ -59,5 +59,12 @@ def delete_setup(setup_id: UUID, db: Db, owner: Owner):
     setup = fetch(db, Setup, owner.id, setup_id)
     if db.scalar(store.owned(TradeRow, owner.id).where(TradeRow.setup_id == setup.id).limit(1)):
         raise HTTPException(409, "Trades use this setup. Retire it instead.")
+    # imported here: the plans package builds on the journal, not the other way round
+    from app.plans.models import PlanVersion
+
+    if db.scalar(
+        store.owned(PlanVersion, owner.id).where(PlanVersion.setup_id == setup.id).limit(1)
+    ):
+        raise HTTPException(409, "A plan uses this setup. Retire it instead.")
     db.delete(setup)
     db.commit()

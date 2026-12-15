@@ -71,12 +71,19 @@ def rebuild(db, owner_id, broker, account, symbol):
             _carry(row, rows[index])
             _move_tags_and_screenshots(db, owner_id, row, rows[index])
             carry.merge_trades(db, owner_id, row.id, rows[index].id)
+            # imported here: the plans package builds on the journal
+            from app.plans import link
+
+            link.merge_trades(db, owner_id, row, rows[index])
     parked = {row.id for index, row in merged if index is None and _added_to(db, owner_id, row)}
     tranche_rows = [t for t in tranche_rows if t.trade_id not in parked]
     _place_tranches(db, owner_id, position, trades, rows, tranche_rows)
     carry.follow_entries(db, owner_id)
+    from app.plans import link
+
     for _, row in merged:
         if row.id not in parked:
+            link.forget_trade(db, owner_id, row)
             db.delete(row)
     db.flush()
 
@@ -88,6 +95,12 @@ def _added_to(db, owner_id, row):
     if row.exit_reason_id or row.lesson:
         return True
     if carry.has_reason(db, owner_id, BreakRow.trade_id == row.id):
+        return True
+    # imported here: the plans package builds on the journal
+    from app.plans.models import Plan, PlanRefusal
+
+    chosen = owned(Plan, owner_id).where(Plan.trade_id == row.id, Plan.link_kind == "user")
+    if db.scalars(chosen.limit(1)).first() or db.get(PlanRefusal, row.id):
         return True
     for model in (TradeMistakeTag, Attachment):
         held = select(model.trade_id).where(model.owner_id == owner_id, model.trade_id == row.id)

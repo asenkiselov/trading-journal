@@ -79,8 +79,16 @@ def refresh_everyone(engine):
 
 
 def _compare(db, owner_id):
-    """Add, update, reopen and clear breaks; return the trades that could not be fully judged."""
-    facts, _ = evaluate.load(db, owner_id)
+    """Link plans, then add, update, reopen and clear breaks.
+
+    Returns the trades that could not be fully judged.
+    """
+    # imported here: the plans package builds on the rules
+    from app.plans import link
+
+    facts, rows = evaluate.load(db, owner_id)
+    if link.relink(db, owner_id, facts, rows):
+        facts, _ = evaluate.load(db, owner_id)
     results = evaluate.check_all(facts)
     symbols = {mine.id: mine.trade.symbol for mine in facts.trades}
     found = {(i, c.rule, c.cause): c for i, checks in results.items() for c in checks}

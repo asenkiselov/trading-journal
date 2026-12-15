@@ -1,0 +1,165 @@
+/** Plans: saved before the money moves, sized and checked (spec 5). */
+import { useState } from 'react';
+import { request } from '@/api';
+import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
+import { easternTime } from '@/easternTime';
+import { planHref, tradeHref } from '@/routes';
+import { useSubmit } from '@/trades/useSubmit';
+import type { Setup } from '@/types';
+import { useLoad } from '@/useLoad';
+import { PlanModal } from './PlanModal';
+import { type Plan, type PlanState, type PlanValues, STATE_NAMES, VERDICT_NAMES } from './types';
+import { usePlanSave } from './usePlans';
+
+export const blankPlan = (): PlanValues => ({
+  broker: '',
+  account: '',
+  symbol: '',
+  direction: 'long',
+  setupId: '',
+  entry: '',
+  stop: '',
+  verdict: 'CONDITIONAL_PASS',
+  conditions: '',
+  analysisNote: '',
+});
+
+export function PlansPage() {
+  const [state, setState] = useState<PlanState | ''>('');
+  const path = state ? `/api/plans?state=${state}` : '/api/plans';
+  const { data, error: loadError, reload } = useLoad<Plan[]>(path);
+  const setups = useLoad<{ items: Setup[] }>('/api/setups').data?.items ?? [];
+  const accept = useSubmit();
+  const { save, sending, error, fieldErrors, reset } = usePlanSave();
+  const [adding, setAdding] = useState(false);
+
+  return (
+    <section aria-labelledby="plans-heading" className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="plans-heading" className="text-lg font-semibold">
+          Plans
+        </h2>
+        <div className="flex items-center gap-2">
+          <Select
+            aria-label="Show plans that are"
+            data-testid="plan-filter"
+            value={state}
+            onChange={(event) => setState(event.target.value as PlanState | '')}
+          >
+            <option value="">All</option>
+            {Object.entries(STATE_NAMES).map(([value, name]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
+          </Select>
+          <Button
+            data-testid="plan-add"
+            onClick={() => {
+              reset();
+              setAdding(true);
+            }}
+          >
+            New plan
+          </Button>
+        </div>
+      </div>
+      {loadError && (
+        <p role="alert" data-testid="plan-load-error" className="text-destructive">
+          {loadError}
+        </p>
+      )}
+      {accept.error && (
+        <p role="alert" data-testid="plan-accept-error" className="text-destructive">
+          {accept.error}
+        </p>
+      )}
+      {!data && !loadError && <p data-testid="plan-loading">Loading…</p>}
+      {data?.length === 0 && <p data-testid="plan-empty">No plans yet.</p>}
+      {data && data.length > 0 && (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left">
+              <th scope="col">Ticker</th>
+              <th scope="col">Direction</th>
+              <th scope="col">Verdict</th>
+              <th scope="col">Shares</th>
+              <th scope="col">Saved</th>
+              <th scope="col">Ready from</th>
+              <th scope="col">State</th>
+              <th scope="col">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((plan) => (
+              <tr key={plan.id} data-testid="plan-list-row" data-id={plan.id} className="border-t">
+                <td>
+                  <a className="font-semibold underline" href={planHref(plan.id)}>
+                    {plan.symbol}
+                  </a>
+                </td>
+                <td>{plan.direction}</td>
+                <td className={plan.current.verdict === 'FAIL' ? 'text-loss' : undefined}>
+                  {VERDICT_NAMES[plan.current.verdict]}
+                </td>
+                <td>{plan.current.shares ?? '—'}</td>
+                <td>
+                  {easternTime(plan.identifiedAt)}
+                  {plan.byAgent && <span className="text-muted-foreground"> by {plan.author}</span>}
+                </td>
+                <td>{easternTime(plan.readyAt)}</td>
+                <td>
+                  {plan.tradeId ? (
+                    <a className="underline" href={tradeHref(plan.tradeId)}>
+                      {STATE_NAMES[plan.state]}
+                    </a>
+                  ) : (
+                    STATE_NAMES[plan.state]
+                  )}
+                </td>
+                <td>
+                  {plan.state === 'awaiting_acceptance' && (
+                    <Button
+                      data-testid="plan-accept"
+                      disabled={accept.sending}
+                      onClick={() =>
+                        void accept.send(async () => {
+                          await request(`/api/plans/${encodeURIComponent(plan.id)}/accept`, 'POST');
+                          await reload();
+                        })
+                      }
+                    >
+                      Accept
+                      <span className="sr-only"> the plan for {plan.symbol}</span>
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {adding && (
+        <PlanModal
+          open
+          start={blankPlan()}
+          editing={false}
+          sending={sending}
+          error={error}
+          fieldErrors={fieldErrors}
+          setups={setups}
+          onClose={() => !sending && setAdding(false)}
+          onSubmit={(values) =>
+            void save('/api/plans', 'POST', values, () => {
+              setAdding(false);
+              void reload();
+            })
+          }
+        />
+      )}
+    </section>
+  );
+}

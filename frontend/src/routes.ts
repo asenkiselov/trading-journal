@@ -11,7 +11,10 @@ export type Route =
   | { page: 'import' }
   | { page: 'account' }
   | { page: 'limits' }
-  | { page: 'breaks' };
+  | { page: 'breaks' }
+  | { page: 'watchlist' }
+  | { page: 'plans' }
+  | { page: 'plan'; id: string };
 
 export function query(filters: Filters) {
   const params = new URLSearchParams();
@@ -21,6 +24,7 @@ export function query(filters: Filters) {
 }
 
 export const tradesHref = (filters: Filters = {}) => `#/trades${query(filters)}`;
+export const planHref = (id: string) => `#/plans/${encodeURIComponent(id)}`;
 export const tradeHref = (id: string) => `#/trades/${encodeURIComponent(id)}`;
 
 export function parseRoute(hash: string): Route {
@@ -33,6 +37,9 @@ export function parseRoute(hash: string): Route {
   if (first === 'account') return { page: 'account' };
   if (first === 'limits') return { page: 'limits' };
   if (first === 'breaks') return { page: 'breaks' };
+  if (first === 'watchlist') return { page: 'watchlist' };
+  if (first === 'plans' && id) return { page: 'plan', id: decodeURIComponent(id) };
+  if (first === 'plans') return { page: 'plans' };
   if (first === 'trades' && id) return { page: 'trade', id: decodeURIComponent(id) };
   const params = new URLSearchParams(search);
   const filters: Filters = {};

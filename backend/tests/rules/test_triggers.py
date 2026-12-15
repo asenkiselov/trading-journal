@@ -30,6 +30,12 @@ CHECKED = {
     ("POST", "/api/rules/bans"),
     ("POST", "/api/rules/bans/{ban_id}/end"),
     ("PUT", "/api/rules/sectors"),
+    ("POST", "/api/plans"),
+    ("PUT", "/api/plans/{plan_id}"),
+    ("POST", "/api/plans/{plan_id}/cancel"),
+    ("POST", "/api/plans/{plan_id}/accept"),
+    ("PUT", "/api/trades/{trade_id}/plan"),
+    ("POST", "/api/trades/{trade_id}/plan/confirm-stop"),
 }
 # a reason changes no result; what the others change is not read by any check
 NOT_READ = {
@@ -56,6 +62,9 @@ NOT_READ = {
     ("POST", "/api/account/cash/{item_id}/match"),
     ("PUT", "/api/connections/ibkr"),
     ("POST", "/api/sync"),  # only asks for a sync; the sync itself checks
+    ("POST", "/api/plans/size"),  # saves nothing
+    ("POST", "/api/watchlist"),
+    ("PATCH", "/api/watchlist/{entry_id}"),
 }
 
 
@@ -262,3 +271,26 @@ def test_the_first_start_finds_the_breaks_of_trades_already_there(
     assert all(
         c.checked_at > datetime(2024, 1, 1, tzinfo=UTC) for c in db.scalars(select(BreakCheck))
     )
+
+
+@pytest.mark.with_plans
+def test_choosing_a_plan_or_none(api, current, db, ann):
+    from sqlalchemy import update
+
+    from app.models import now
+    from app.plans.models import Plan, PlanVersion
+    from tests.plans.helpers import new_plan
+
+    plan = new_plan(api)["id"]
+    then = now() - timedelta(days=2)
+    db.execute(update(Plan).values(identified_at=then))
+    db.execute(update(PlanVersion).values(created_at=then))
+    db.commit()
+    add(api, "buy", 10, 50, executedAt=(now() - timedelta(days=1)).isoformat())
+    path = f"/api/trades/{trades(api)[0]['id']}/plan"
+    assert ok(api.get(path))["plan"]["id"] == plan
+    assert current() == set()
+    ok(api.put(path, json={"planId": None}))
+    assert current() == {("AAA", "noPlan")}
+    ok(api.put(path, json={"planId": plan}))
+    assert current() == set()

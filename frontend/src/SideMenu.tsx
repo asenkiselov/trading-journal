@@ -3,6 +3,8 @@ import { useBreaks } from './breaks/useBreaks';
 
 const PAGES = [
   { page: 'trades', href: '#/trades', label: 'Trades' },
+  { page: 'watchlist', href: '#/watchlist', label: 'Watchlist' },
+  { page: 'plans', href: '#/plans', label: 'Plans' },
   { page: 'breaks', href: '#/breaks', label: 'Breaks' },
   { page: 'account', href: '#/account', label: 'Account' },
   { page: 'limits', href: '#/limits', label: 'Limits' },

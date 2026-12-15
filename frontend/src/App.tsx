@@ -10,6 +10,9 @@ import { ImportPage } from './import/ImportPage';
 import { Lists } from './lists/Lists';
 import { LimitsPage } from './rules/LimitsPage';
 import { SideMenu } from './SideMenu';
+import { WatchlistPage } from './plans/WatchlistPage';
+import { PlansPage } from './plans/PlansPage';
+import { PlanDetailPage } from './plans/PlanDetail';
 import { SignIn } from './SignIn';
 import { SyncStatus } from './sync/SyncStatus';
 import { TradeDetail } from './trades/TradeDetail';
@@ -19,7 +22,7 @@ import { type Theme, useTheme } from './theme';
 
 function Journal() {
   const route = useRoute();
-  const current = route.page === 'trade' ? 'trades' : route.page;
+  const current = route.page === 'trade' ? 'trades' : route.page === 'plan' ? 'plans' : route.page;
   return (
     <div className="flex flex-col gap-4 md:flex-row">
       <SideMenu current={current} />
@@ -37,6 +40,9 @@ function Journal() {
         {route.page === 'account' && <AccountPage />}
         {route.page === 'limits' && <LimitsPage />}
         {route.page === 'breaks' && <BreaksPage />}
+        {route.page === 'watchlist' && <WatchlistPage />}
+        {route.page === 'plans' && <PlansPage />}
+        {route.page === 'plan' && <PlanDetailPage key={route.id} id={route.id} />}
       </div>
     </div>
   );

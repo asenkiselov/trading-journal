@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { parseRoute, tradeHref, tradesHref } from './routes';
+import { parseRoute, planHref, tradeHref, tradesHref } from './routes';
 
 test('addresses for the list, one trade and the setups', () => {
   expect(parseRoute('')).toEqual({ page: 'trades', filters: {} });
@@ -10,6 +10,9 @@ test('addresses for the list, one trade and the setups', () => {
   expect(parseRoute('#/limits')).toEqual({ page: 'limits' });
   expect(parseRoute('#/breaks')).toEqual({ page: 'breaks' });
   expect(parseRoute(tradeHref('abc'))).toEqual({ page: 'trade', id: 'abc' });
+  expect(parseRoute('#/watchlist')).toEqual({ page: 'watchlist' });
+  expect(parseRoute('#/plans')).toEqual({ page: 'plans' });
+  expect(parseRoute(planHref('p 1'))).toEqual({ page: 'plan', id: 'p 1' });
 });
 
 test('filters are kept in the address, unknown ones dropped', () => {

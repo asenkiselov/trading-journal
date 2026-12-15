@@ -19,6 +19,7 @@ dependencies = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+markers = ["with_plans: the user trades under the plan rule (D8a-1)"]
 
 [tool.ruff]
 line-length = 100

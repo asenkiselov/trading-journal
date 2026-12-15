@@ -1,6 +1,7 @@
 """Gathers the facts of one owner's journal and runs every check on a trade (RUL-P0-019)."""
 
 from dataclasses import replace
+from datetime import UTC, datetime
 
 from app.journal import store, views
 from app.journal.results import ZERO, assign_borrow_fees
@@ -12,6 +13,7 @@ from app.rules.facts import (
     NOT_CHECKED,
     OK,
     Facts,
+    PlanFact,
     Rename,
     StopFact,
     TradeFacts,
@@ -111,11 +113,45 @@ def load(db, owner_id):
         bans=list(db.scalars(store.owned(TickerBan, owner_id).order_by(TickerBan.seq))),
         synced_at=max((run.started_at for run in db.scalars(good)), default=None),
     )
+    _plans(db, owner_id, facts)
     facts.renames = [
         Rename(old, new, max(facts.moment(i) for i in fill_ids))
         for (old, new), fill_ids in renamed.items()
     ]
     return facts, rows
+
+
+# an account made after plans came in needs them from its first trade (D8a-1)
+WITHOUT_START = datetime.min.replace(tzinfo=UTC)
+
+
+def _plans(db, owner_id, facts):
+    """Each trade's linked plan, as it was at the first fill, and when plans start to count."""
+    # imported here: the plans package builds on the rules
+    from app.plans.models import Plan, PlanStart, PlanVersion
+    from app.plans.state import version_before
+
+    start = db.get(PlanStart, owner_id)
+    facts.plans_since = start.since if start else WITHOUT_START
+    linked = {
+        p.trade_id: p
+        for p in db.scalars(store.owned(Plan, owner_id).where(Plan.trade_id.isnot(None)))
+    }
+    if not linked:
+        return
+    query = (
+        store.owned(PlanVersion, owner_id)
+        .where(PlanVersion.plan_id.in_([p.id for p in linked.values()]))
+        .order_by(PlanVersion.seq)
+    )
+    versions = {}
+    for row in db.scalars(query):
+        versions.setdefault(row.plan_id, []).append(row)
+    for mine in facts.trades:
+        plan = linked.get(mine.id)
+        if plan is not None and plan.id in versions:
+            used = version_before(versions[plan.id], facts.opened(mine).at)
+            mine.plan = PlanFact(verdict=used.verdict, identified_at=plan.identified_at)
 
 
 def _worst(checks):
@@ -150,6 +186,7 @@ def checks(facts, mine):
         found.append(rule(facts, mine, opened, limits(opened)))
     found += [loss.loss_limit(facts, mine, period, limits(opened)) for period in loss.RULES]
     found += [entry.re_entry(facts, mine), entry.no_plan(facts, mine), loss.pause(facts, mine)]
+    found += [entry.plan_fail(facts, mine), entry.plan_too_soon(facts, mine)]
 
     for move in entry.stop_moves(facts, mine):
         found.append(move)
@@ -183,6 +220,8 @@ UNITS = {
     "noStop": None,
     "bannedTicker": None,
     "noPlan": None,
+    "planFail": None,
+    "planTooSoon": "hours",
 }
 
 

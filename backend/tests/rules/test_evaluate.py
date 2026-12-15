@@ -99,6 +99,8 @@ def test_every_rule_is_judged_and_shows_its_numbers(api, synced, past_limits):
         "bannedTicker": ["ok"],
         "reEntry": ["ok"],
         "noPlan": ["cannot_evaluate"],
+        "planFail": ["not_checked"],
+        "planTooSoon": ["not_checked"],
         "lossPerDay": ["ok"],
         "lossPerWeek": ["ok"],
         "lossPerMonth": ["cannot_evaluate"],
