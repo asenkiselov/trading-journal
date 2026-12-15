@@ -16,16 +16,29 @@ def period_start(period, day):
     return day.replace(day=1) if period == "month" else day
 
 
-def loss_limit(facts, mine, period, limits):
-    """`actual` is the loss in percent of the account value when the period began.
+def lost_in(facts, account, period, moment, without=None):
+    """(the day the period began, what was lost since); a gain is no loss.
 
     Booked as on the Account screen: a commission when it is paid, a borrow fee on its day.
     """
-    moment = facts.opened(mine)
     start = period_start(period, event_day(moment))
-    lost = max(ZERO, -facts.booked(mine, start, moment))
+    return start, max(ZERO, -facts.booked(account, start, moment, without))
+
+
+def pause_until(facts, account, moment):
+    """When the pause after two losing closes in a row ends, or None if there were none."""
+    latest = facts.closes(account, moment, IN_A_ROW)
+    if len(latest) < IN_A_ROW or any(net >= 0 for _, net in latest):
+        return None
+    return latest[-1][0].at + PAUSE
+
+
+def loss_limit(facts, mine, period, limits):
+    """`actual` is the loss in percent of the account value when the period began."""
+    moment = facts.opened(mine)
+    start, lost = lost_in(facts, mine.account, period, moment, without=mine)
     limit = getattr(limits, f"loss_per_{period}")
-    value = facts.account_value(mine, start)
+    value = facts.account_value(mine.account, start)
     rule = RULES[period]
     return judge_percent(rule, moment.at, limit, lost, value, reached=True, value_day=start)
 
@@ -34,9 +47,9 @@ def pause(facts, mine):
     """`actual` is the hours since the last close, when that and the one before were losses."""
     moment = facts.opened(mine)
     hours = int(PAUSE.total_seconds() // 3600)
-    latest = facts.closes(mine, moment, IN_A_ROW)
-    if len(latest) < IN_A_ROW or any(net >= 0 for _, net in latest):
+    until = pause_until(facts, mine.account, moment)
+    if until is None:
         return Check("pauseAfterLosses", OK, moment.at, hours)
-    since = moment.at - latest[-1][0].at
-    status = BREAK if since < PAUSE else OK
+    since = moment.at - (until - PAUSE)
+    status = BREAK if moment.at < until else OK
     return Check("pauseAfterLosses", status, moment.at, hours, int(since.total_seconds() // 3600))

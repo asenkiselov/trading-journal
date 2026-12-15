@@ -14,6 +14,11 @@ export function whenChanged(listener: () => void) {
   return () => void listeners.delete(listener);
 }
 
+/** For a change that was made elsewhere, such as by a sync, but is known here. */
+export function announceChange() {
+  listeners.forEach((listener) => listener());
+}
+
 export async function api(path: string, method = 'GET', body?: unknown) {
   // a file is sent as it is, everything else as JSON
   const file = body instanceof Blob;
@@ -65,7 +70,7 @@ export async function request<T>(path: string, method = 'GET', body?: unknown): 
   }
   if (!response.ok) throw await problem(response);
   const answer = (response.status === 204 ? undefined : await response.json()) as T;
-  if (method !== 'GET') listeners.forEach((listener) => listener());
+  if (method !== 'GET') announceChange();
   return answer;
 }
 

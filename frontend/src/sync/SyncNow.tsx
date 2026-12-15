@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { messageOf, request } from '@/api';
+import { announceChange, messageOf, request } from '@/api';
 import { Button } from '@/components/ui/button';
 import type { Status } from '@/types';
 
@@ -45,6 +45,7 @@ export function SyncNow({ onDone }: { onDone: () => void }) {
         // only a sync that began after the press is the answer to it
         if (now?.lastStarted && Date.parse(now.lastStarted) >= since) {
           setState('finished');
+          announceChange(); // breaks and room follow what the sync brought
           done.current();
         } else if (Date.now() >= deadline) setState('late');
         else timer.current = window.setTimeout(look, EVERY);

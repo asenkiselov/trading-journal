@@ -219,9 +219,6 @@ class Facts:
     def is_open(self, mine, moment):
         return any(self.held(t, moment)[0] for t in mine.trade.tranches)
 
-    def same_account(self, mine):
-        return [t for t in self.trades if t.account == mine.account]
-
     @cached_property
     def _accounts(self):
         found = {}
@@ -232,24 +229,24 @@ class Facts:
             for account, trades in found.items()
         }
 
-    def open_trades(self, mine, moment):
-        """The trades open in the same account at that moment, this one among them."""
-        return self._accounts[mine.account].open_at(moment)
+    def _in(self, account):
+        return self._accounts.get(account) or _Account(self, [], self.borrow.get(account, []))
 
-    def opened_that_day(self, mine, moment):
+    def open_in(self, account, moment):
+        """The trades open in the account at that moment."""
+        return self._in(account).open_at(moment)
+
+    def opened_that_day(self, account, moment):
         """How many trades the account had opened that US Eastern day by that moment."""
-        account = self._accounts[mine.account]
-        return bisect_right(account.opened, moment) - bisect_left(
-            account.opened_days, event_day(moment)
-        )
+        of = self._in(account)
+        return bisect_right(of.opened, moment) - bisect_left(of.opened_days, event_day(moment))
 
-    def closes(self, mine, moment, last):
+    def closes(self, account, moment, last):
         """The last few closes by that moment: (when, the result as known that day)."""
-        account = self._accounts[mine.account]
-        end = bisect_right(account.closed, moment)
-        # a trade closes after it opened, so `mine` is never among them when it is opened
+        of = self._in(account)
+        end = bisect_right(of.closed, moment)
         return [
-            (account.closed[i], account.closed_trades[i].net_before(event_day(moment)))
+            (of.closed[i], of.closed_trades[i].net_before(event_day(moment)))
             for i in range(max(0, end - last), end)
         ]
 
@@ -258,24 +255,25 @@ class Facts:
         by_ticker = self._accounts[mine.account].by_ticker
         return [t for name in names for t in by_ticker.get(name, ())]
 
-    def booked(self, mine, start, moment):
-        """Results and commissions of the other trades, from that day until that moment.
+    def booked(self, account, start, moment, without=None):
+        """Results and commissions of the account, from that day until that moment.
 
-        Less the borrow fees of the account; that of the day itself is charged after it ends.
+        Less its borrow fees; that of the day itself is charged after it ends.
+        `without`: a trade whose own amounts are left out.
         """
-        account, today = self._accounts[mine.account], event_day(moment)
+        of, today = self._in(account), event_day(moment)
         own = sum(
             (
                 amount
-                for at, amount in self.bookings(mine)
+                for at, amount in (self.bookings(without) if without else ())
                 if at <= moment and event_day(at) >= start
             ),
             ZERO,
         )
         return (
-            account.booked.between(start, moment)
+            of.booked.between(start, moment)
             - own
-            - account.fees.between(start, today - timedelta(days=1))
+            - of.fees.between(start, today - timedelta(days=1))
         )
 
     def bookings(self, mine):
@@ -288,9 +286,9 @@ class Facts:
                 gained = sign * (match.exit_price - match.entry_price) * match.quantity
                 yield self.moment(match.exit_fill_id), gained - match.exit_commission
 
-    def account_value(self, mine, day):
+    def account_value(self, account, day):
         """The broker's value of the latest day before `day`, or None."""
-        days = self.values.get(mine.account, {})
+        days = self.values.get(account, {})
         near = (day - timedelta(days=n) for n in range(1, STALE.days + 1))
         return next((days[d] for d in near if d in days), None)
 

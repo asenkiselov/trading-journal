@@ -3,6 +3,7 @@ import { AccountPage } from './account/AccountPage';
 import { api, whenSignedOut } from './api';
 import { clearDrafts } from './trades/drafts';
 import { useRoute } from './routes';
+import { RoomToday } from './room/RoomToday';
 import { BreaksPage } from './breaks/BreaksPage';
 import { BackupWarning } from './backup/BackupWarning';
 import { ImportPage } from './import/ImportPage';
@@ -23,7 +24,12 @@ function Journal() {
     <div className="flex flex-col gap-4 md:flex-row">
       <SideMenu current={current} />
       <div className="min-w-0 flex-1">
-        {route.page === 'trades' && <TradeList filters={route.filters} />}
+        {route.page === 'trades' && (
+          <>
+            <RoomToday />
+            <TradeList filters={route.filters} />
+          </>
+        )}
         {route.page === 'trade' && <TradeDetail key={route.id} id={route.id} />}
         {route.page === 'lists' && <Lists />}
         {route.page === 'sync' && <SyncStatus />}

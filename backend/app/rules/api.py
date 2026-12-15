@@ -1,6 +1,7 @@
 """Limits, bans and sectors, and the checks of one trade (spec 4)."""
 
 from datetime import date
+from decimal import ROUND_FLOOR, Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -10,15 +11,18 @@ from sqlalchemy import select
 
 from app.journal import store
 from app.journal.deps import Db, Owner, fetch
-from app.journal.grouping import SCORED_TYPES
+from app.journal.grouping import SCORED_TYPES, trade_date
 from app.journal.models import FillRecord
 from app.journal.schemas import Input, Reason, no_nul
+from app.journal.views import money
 from app.models import now
-from app.rules import bans, evaluate
+from app.rules import bans, evaluate, progress, room
 from app.rules.bans import ticker_key
 from app.rules.breaks import refresh
+from app.rules.facts import CANNOT
 from app.rules.limits import Tier, as_text
-from app.rules.models import LimitSet, TickerBan, TickerSector
+from app.rules.models import BreakCheck, BreakRow, LimitSet, TickerBan, TickerSector
+from app.sync.models import ConnectionRow
 from app.sync.run import today
 
 router = APIRouter(prefix="/api/rules")
@@ -177,6 +181,87 @@ def set_sector(body: SectorChange, db: Db, owner: Owner):
     elif body.sector:
         db.add(TickerSector(owner_id=owner.id, symbol=key, sector=body.sector))
     return _saved(db, owner.id)
+
+
+def _text(value):
+    return None if value is None else evaluate.figure(value)
+
+
+def _room_view(found):
+    until = found["pauseUntil"]
+    items = [
+        i
+        | {name: _text(i[name]) for name in ("limit", "used")}
+        | {"left": _floor(i["left"])}
+        | {name: money(i[name]) for name in ("usedUsd", "leftUsd")}
+        for i in found["items"]
+    ]
+    return found | {"items": items, "pauseUntil": until and until.isoformat()}
+
+
+def _floor(value):
+    """Never shown as more than there is."""
+    if isinstance(value, Decimal):
+        value = value.quantize(Decimal("1E-8"), ROUND_FLOOR)
+    return _text(value)
+
+
+@router.get("/room")
+def read_room(db: Db, owner: Owner):
+    """What the next new trade may still add, per account, from what the journal holds."""
+    store.lock(db, owner.id, shared=True)
+    facts, _ = evaluate.load(db, owner.id)
+    current, at = _current(db, owner.id), now()
+    return {
+        "at": at.isoformat(),
+        "limitsSet": current is not None,
+        "tier": current and current.active,
+        "syncedAt": facts.synced_at and facts.synced_at.isoformat(),
+        "accounts": [_room_view(found) for found in room.rooms(facts, at)],
+    }
+
+
+@router.get("/progress")
+def read_progress(db: Db, owner: Owner):
+    """The two goals on the way to the normal tier."""
+    store.lock(db, owner.id, shared=True)
+    facts, _ = evaluate.load(db, owner.id)
+    check, problems, listed = db.get(BreakCheck, owner.id), [], set()
+    if check is None or check.checked_at is None:
+        problems.append("the trades have not been checked yet")
+    elif check.failed_at:
+        # the stored list may be out of date, and checking again could fail the same way
+        problems.append("the last check failed")
+    else:
+        listed = {found["tradeId"] for found in check.unknown}
+    connected = db.scalars(store.owned(ConnectionRow, owner.id)).first() is not None
+    if connected and not facts.synced_at:
+        problems.append("the broker has never synced")
+    if (
+        facts.synced_at
+        and (gap := (today() - trade_date(facts.synced_at)).days) > progress.SYNC_GAP
+    ):
+        problems.append(f"no good sync for {gap} days")
+    unknown = [
+        (mine.trade.symbol, trade_date(c.at))
+        for mine in facts.trades
+        if str(mine.id) in listed
+        for c in evaluate.checks(facts, mine)
+        if c.status == CANNOT and not c.retrospective
+    ]
+    saved = facts.limits.saved
+    breaks = db.scalars(store.owned(BreakRow, owner.id)).all()
+    days = progress.days_without_break(
+        saved[0].at if saved else None, breaks, unknown, problems, today()
+    )
+    results = progress.results(facts)
+    figures = ("winRate", "ratio", "result")
+    return {
+        "days": days | {"since": days["since"] and days["since"].isoformat()},
+        "results": results
+        | {name: _text(results[name]) for name in figures}
+        | {"goal": str(results["goal"])},
+    }
 
 
 @router.get("/checks")
