@@ -2,6 +2,7 @@ import { useLoad } from '@/useLoad';
 import { Bans } from './Bans';
 import { LimitsForm } from './LimitsForm';
 import { Sectors } from './Sectors';
+import { TierProgress } from '@/room/TierProgress';
 import type { RulesState } from './types';
 
 /** The user's own limits, banned tickers and sectors (RUL-P0-015, 016, 020). */
@@ -21,6 +22,7 @@ export function LimitsPage() {
       {data && (
         <>
           <LimitsForm saved={data.limits} onSaved={set} />
+          {data.limits?.active === 'drawdown' && <TierProgress />}
           <Bans bans={data.bans} onSaved={set} />
           <Sectors sectors={data.sectors} onSaved={set} />
         </>

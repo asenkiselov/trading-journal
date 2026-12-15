@@ -20,42 +20,45 @@ ZERO = Decimal(0)
 class Scanning(Facts):
     """The look-ups as they were first written: every one goes through all trades."""
 
-    def open_trades(self, mine, moment):
-        return [t for t in self.same_account(mine) if self.is_open(t, moment)]
+    def trades_of(self, account):
+        return [t for t in self.trades if t.account == account]
 
-    def opened_that_day(self, mine, moment):
+    def open_in(self, account, moment):
+        return [t for t in self.trades_of(account) if self.is_open(t, moment)]
+
+    def opened_that_day(self, account, moment):
         day = event_day(moment)
-        opened = [self.opened(t) for t in self.same_account(mine)]
+        opened = [self.opened(t) for t in self.trades_of(account)]
         return sum(1 for o in opened if o <= moment and event_day(o) == day)
 
-    def closes(self, mine, moment, last):
+    def closes(self, account, moment, last):
         found = sorted(
             (closed, other.net_before(event_day(moment)))
-            for other in self.same_account(mine)
-            if other is not mine and (closed := self.closed(other)) and closed <= moment
+            for other in self.trades_of(account)
+            if (closed := self.closed(other)) and closed <= moment
         )
         return found[-last:]
 
     def closed_in(self, mine, names):
         return [
             t
-            for t in self.same_account(mine)
+            for t in self.trades_of(mine.account)
             if not t.trade.is_open and names & t.keys
         ]  # fmt: skip
 
-    def account_value(self, mine, day):
-        days = self.values.get(mine.account, {})
+    def account_value(self, account, day):
+        days = self.values.get(account, {})
         near = [d for d in days if day - STALE <= d < day]
         return days[max(near)] if near else None
 
-    def booked(self, mine, start, moment):
+    def booked(self, account, start, moment, without=None):
         def counts(fill_id):
             at = self.moment(fill_id)
             return at <= moment and event_day(at) >= start
 
         total = ZERO
-        for other in self.same_account(mine):
-            if other is mine:
+        for other in self.trades_of(account):
+            if other is without:
                 continue
             sign = 1 if other.trade.direction == "long" else -1
             for tranche in other.trade.tranches:
@@ -67,7 +70,7 @@ class Scanning(Facts):
                         total += sign * (match.exit_price - match.entry_price) * match.quantity
                         total -= match.exit_commission
         today = event_day(moment)
-        fees = self.borrow.get(mine.account, [])
+        fees = self.borrow.get(account, [])
         return total - sum((a for d, a in fees if start <= d < today), ZERO)
 
 
@@ -103,6 +106,19 @@ def test_all_at_once_is_the_same_as_scanning_for_each(journal, limit_set, charge
     )
     slow = scanning(found)
     assert check_all(found) == {t.id: checks(slow, t) for t in slow.trades}
+
+
+def test_the_checks_use_every_look_up_that_is_compared(monkeypatch):
+    names = [n for n, f in vars(Scanning).items() if callable(f) and n != "trades_of"]
+    used = set()
+    for name in names:
+        scan = getattr(Scanning, name)
+        assert hasattr(Facts, name)
+        monkeypatch.setattr(
+            Scanning, name, lambda *a, n=name, f=scan, **k: used.add(n) or f(*a, **k)
+        )
+    check_all(scanning(journal_of(3)))
+    assert used == set(names)
 
 
 def journal_of(count):

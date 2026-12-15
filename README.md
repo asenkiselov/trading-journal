@@ -129,6 +129,18 @@ figure. The journal is checked again after every sync and every edit.
 - **Could not be checked**: something is missing. This is never counted as a pass. For trades from
   before your first limits it is shown only on the trade itself.
 
+## Room today
+Above the trade list, for each account: how many new trades and open positions are left today, how
+much open risk is left, and how far each loss limit is, in percent and in dollars (rounded down). One
+line says whether a new trade now would break a rule, including the pause after two losses. Anything
+that cannot be known, such as an open trade without a stop, is shown as missing, never as room. It
+counts what the journal holds: executions after the last sync count once they are synced or typed in.
+
+While the drawdown tier is active, the Limits screen shows the way to the normal tier: days without a
+break (at least 30), and win rate × win/loss ratio over the last 20 closed trades (above 1.0). A goal
+that cannot be confirmed, for example after a failed check or a week without a sync, is "not certain".
+You switch the tier yourself.
+
 ## Importing your old trade log
 Once, to bring setups, stops and notes from a spreadsheet onto the trades the broker already brought in.
 The app reads the sheet `Trade Log` with the columns `#`, `Ticker`, `Setup`, `Entry Date`,
@@ -221,6 +233,8 @@ Every route needs a signed-in session. Money, prices and quantities are sent and
 | `POST /api/rules/bans`, `POST /api/rules/bans/{id}/end` | Ban a ticker; end the ban early |
 | `PUT /api/rules/sectors` | Give a ticker its sector |
 | `GET /api/rules/checks?tradeId=` | One trade checked against the limits in force at the time |
+| `GET /api/rules/room` | Room for a new trade today, per account |
+| `GET /api/rules/progress` | Days without a break and the result test, toward the normal tier |
 | `GET /api/breaks?status=&tradeId=` | Broken rules, how many wait for a reason, and what could not be checked |
 | `PUT /api/breaks/{id}/reason` | Write or reword the reason |
 | `POST /api/sync`, `GET /api/sync/status` | Ask for a sync; see the last one and its warnings |

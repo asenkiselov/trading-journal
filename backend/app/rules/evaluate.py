@@ -86,8 +86,10 @@ def load(db, owner_id):
     rows = {row.id: row for row in journal.rows()}
     values, borrow = {}, {}
     for value in db.scalars(store.owned(AccountValue, owner_id)):
+        # an account in another currency is known, but its value cannot be used
+        days = values.setdefault((value.broker, value.account), {})
         if value.currency == "USD":
-            values.setdefault((value.broker, value.account), {})[value.day] = value.total
+            days[value.day] = value.total
     for fee in journal.borrow_fees:
         borrow.setdefault((fee.broker, fee.account), []).append((fee.fee_date, fee.amount))
     saved = [

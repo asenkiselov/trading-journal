@@ -60,7 +60,7 @@ export const STATES: Record<BreakState, string> = {
 };
 
 /** At most four decimals, unless the shorter text would read as the other figure. */
-function cut(value: string, other: string | null) {
+export function cut(value: string, other: string | null) {
   const [whole, fraction = ''] = value.split('.');
   const short = `${whole}.${fraction.slice(0, 4)}`.replace(/\.?0*$/, '');
   return short === other ? value : short;
