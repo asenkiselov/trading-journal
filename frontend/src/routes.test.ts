@@ -27,3 +27,8 @@ test('filters are kept in the address, unknown ones dropped', () => {
   });
   expect(tradesHref({ symbol: '' })).toBe('#/trades');
 });
+
+test('agent screens', () => {
+  expect(parseRoute('#/agent-entries')).toEqual({ page: 'agent-entries' });
+  expect(parseRoute('#/agent-keys')).toEqual({ page: 'agent-keys' });
+});

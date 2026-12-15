@@ -127,7 +127,13 @@ export function PlansPage() {
                       disabled={accept.sending}
                       onClick={() =>
                         void accept.send(async () => {
-                          await request(`/api/plans/${encodeURIComponent(plan.id)}/accept`, 'POST');
+                          await request(
+                            `/api/plans/${encodeURIComponent(plan.id)}/accept`,
+                            'POST',
+                            {
+                              version: plan.current.number,
+                            },
+                          );
                           await reload();
                         })
                       }

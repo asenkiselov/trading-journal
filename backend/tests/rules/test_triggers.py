@@ -36,6 +36,8 @@ CHECKED = {
     ("POST", "/api/plans/{plan_id}/accept"),
     ("PUT", "/api/trades/{trade_id}/plan"),
     ("POST", "/api/trades/{trade_id}/plan/confirm-stop"),
+    ("POST", "/api/agent-entries/{entry_id}/confirm"),  # tested in tests/agents/test_confirm.py
+    ("POST", "/api/agent-entries/{entry_id}/replace"),  # the same path as confirm
 }
 # a reason changes no result; what the others change is not read by any check
 NOT_READ = {
@@ -65,6 +67,12 @@ NOT_READ = {
     ("POST", "/api/plans/size"),  # saves nothing
     ("POST", "/api/watchlist"),
     ("PATCH", "/api/watchlist/{entry_id}"),
+    ("POST", "/api/agent-keys"),
+    ("POST", "/api/agent-keys/{key_id}/revoke"),
+    # an offered value counts nowhere until it is confirmed (D8ba-4)
+    ("POST", "/api/trades/{trade_id}/agent-entries"),
+    ("POST", "/api/rules/sectors/agent-entries"),
+    ("POST", "/api/agent-entries/{entry_id}/reject"),
 }
 
 

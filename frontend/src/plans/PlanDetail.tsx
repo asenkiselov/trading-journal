@@ -46,8 +46,8 @@ export function PlanDetailPage({ id }: { id: string }) {
     conditions: now.conditions,
     analysisNote: now.analysisNote,
   };
-  const post = (what: string) =>
-    void action.send(async () => set(await request<PlanDetail>(`${path}/${what}`, 'POST')));
+  const post = (what: string, body?: unknown) =>
+    void action.send(async () => set(await request<PlanDetail>(`${path}/${what}`, 'POST', body)));
 
   return (
     <section aria-labelledby="plan-heading" className="space-y-3">
@@ -82,7 +82,8 @@ export function PlanDetailPage({ id }: { id: string }) {
           <Button
             data-testid="plan-accept"
             disabled={action.sending}
-            onClick={() => post('accept')}
+            // accepting names the version shown, so a change made meanwhile is not accepted unseen
+            onClick={() => post('accept', { version: data.current.number })}
           >
             Accept
           </Button>

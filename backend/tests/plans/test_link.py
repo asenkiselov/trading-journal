@@ -86,7 +86,7 @@ def test_an_agent_plan_counts_only_if_accepted_before_the_first_fill(api, db, va
     trade = only_trade(api)
     assert linked(api, trade)["plan"] is None
     # accepted now, after the fill: still not
-    api.post(f"/api/plans/{agent}/accept")
+    api.post(f"/api/plans/{agent}/accept", json={"version": 1})
     assert linked(api, trade)["plan"] is None
     db.execute(update(Plan).values(accepted_at=now() - timedelta(days=2)))
     db.commit()

@@ -4,10 +4,10 @@ from datetime import date
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
 from app.journal import store
-from app.journal.deps import Db, Owner, fetch
+from app.journal.deps import Actor, Db, Owner, fetch
 from app.journal.schemas import Input, Notes, Positive
 from app.journal.views import number
 from app.models import now
@@ -58,13 +58,17 @@ def view(row):
     return {"id": str(row.id), **_values(row), "updatedAt": row.updated_at.isoformat()}
 
 
-def _remember(db, owner, row, old):
+def _remember(db, owner, row, old, author):
     new = _values(row)
     if new == old:
         return
-    db.add(
-        WatchlistChange(owner_id=owner.id, entry_id=row.id, old=old, new=new, author=owner.username)
-    )
+    db.add(WatchlistChange(owner_id=owner.id, entry_id=row.id, old=old, new=new, author=author))
+
+
+def _only_by(db, owner_id, entry_id, author):
+    """Every change so far was this agent's: once anyone else touches it, it is not theirs."""
+    query = store.owned(WatchlistChange, owner_id).where(WatchlistChange.entry_id == entry_id)
+    return all(c.author == author for c in db.scalars(query))
 
 
 @router.get("")
@@ -77,27 +81,29 @@ def list_entries(db: Db, owner: Owner, status: Status | None = None):
 
 
 @router.post("", status_code=201)
-def add_entry(sent: NewEntry, db: Db, owner: Owner):
+def add_entry(sent: NewEntry, db: Db, owner: Owner, author: Actor):
     store.lock(db, owner.id)
     row = WatchlistEntry(owner_id=owner.id, **sent.model_dump())
     db.add(row)
     db.flush()
     db.refresh(row)
-    _remember(db, owner, row, None)
+    _remember(db, owner, row, None, author)
     db.commit()
     return view(row)
 
 
 @router.patch("/{entry_id}")
-def change_entry(entry_id: UUID, sent: EntryChange, db: Db, owner: Owner):
+def change_entry(entry_id: UUID, sent: EntryChange, db: Db, owner: Owner, author: Actor):
     store.lock(db, owner.id)
     row = fetch(db, WatchlistEntry, owner.id, entry_id)
+    if author.startswith("agent:") and not _only_by(db, owner.id, row.id, author):
+        raise HTTPException(403, "Agents can change only entries no one else has changed.")
     old = _values(row)
     for name, value in sent.model_dump(exclude_unset=True).items():
         # a price can be cleared; the other fields cannot
         if value is not None or name in ("pivot", "alert_price"):
             setattr(row, name, value)
-    _remember(db, owner, row, old)
+    _remember(db, owner, row, old, author)
     if _values(row) != old:
         row.updated_at = now()
     db.commit()

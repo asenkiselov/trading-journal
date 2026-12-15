@@ -7,11 +7,11 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import StringConstraints
+from pydantic import Field, StringConstraints
 from sqlalchemy import func, select
 
 from app.journal import store
-from app.journal.deps import Db, Owner, fetch
+from app.journal.deps import Actor, Db, Owner, fetch
 from app.journal.models import Setup
 from app.journal.schemas import Account, Broker, Input, Notes, Positive
 from app.journal.views import money, number
@@ -30,12 +30,18 @@ Direction = Literal["long", "short"]
 SetupText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)]
 
 
+class AcceptIn(Input):
+    version: int = Field(ge=1)  # the number of the version shown to the user
+
+
 class PlanIn(Input):
     broker: Broker | None = None
     account: Account | None = None
     symbol: Ticker
     direction: Direction
     setup_id: UUID | None = None
+    # a setup an agent names that is not in the list: kept for the user to map (spec 5)
+    setup_text: SetupText | None = None
     entry: Positive
     stop: Positive
     verdict: Literal["FAIL", "CONDITIONAL_PASS"]
@@ -74,13 +80,14 @@ def _check_setup(db, owner_id, setup_id):
         raise HTTPException(422, "Unknown setup.")
 
 
-def _version(db, owner, plan, sent, facts, at):
+def _version(db, owner, plan, sent, facts, at, author):
     _check_setup(db, owner.id, sent.setup_id)
     sizing, value, limits = _sized(facts, (plan.broker, plan.account), sent, at)
     row = PlanVersion(
         owner_id=owner.id,
         plan_id=plan.id,
         setup_id=sent.setup_id,
+        setup_text=sent.setup_text or None,
         entry=sent.entry,
         stop=sent.stop,
         verdict=sent.verdict,
@@ -94,7 +101,7 @@ def _version(db, owner, plan, sent, facts, at):
         target_2r=sizing.target_2r,
         target_3r=sizing.target_3r,
         size_reason=sizing.reason,
-        author=owner.username,
+        author=author,
     )
     db.add(row)
     return row
@@ -247,7 +254,7 @@ def size_plan(sent: PlanIn, db: Db, owner: Owner):
 
 
 @router.post("", status_code=201)
-def add_plan(sent: PlanIn, db: Db, owner: Owner):
+def add_plan(sent: PlanIn, db: Db, owner: Owner, author: Actor):
     store.lock(db, owner.id)
     facts, _ = evaluate.load(db, owner.id)
     broker, account = _account(facts, sent)
@@ -257,12 +264,12 @@ def add_plan(sent: PlanIn, db: Db, owner: Owner):
         account=account,
         symbol=sent.symbol,
         direction=sent.direction,
-        author=owner.username,
+        author=author,
     )
     db.add(plan)
     db.flush()
     db.refresh(plan)
-    _version(db, owner, plan, sent, facts, clock(db))
+    _version(db, owner, plan, sent, facts, clock(db), author)
     return _saved(db, owner, plan, facts)
 
 
@@ -273,9 +280,17 @@ def read_plan(plan_id: UUID, db: Db, owner: Owner):
 
 
 @router.put("/{plan_id}")
-def change_plan(plan_id: UUID, sent: PlanIn, db: Db, owner: Owner):
+def change_plan(plan_id: UUID, sent: PlanIn, db: Db, owner: Owner, author: Actor):
     store.lock(db, owner.id)
     plan = fetch(db, Plan, owner.id, plan_id)
+    if author.startswith("agent:"):
+        latest = _versions(db, owner.id, [plan.id]).get(plan.id, [])
+        # once the user accepted or wrote a version, the plan is theirs to change
+        theirs = plan.accepted_at or any(v.author != author for v in latest)
+        if not plan.by_agent or theirs:
+            raise HTTPException(
+                403, "Agents can change only agent plans the user has not taken up."
+            )
     _changeable(db, plan)
     if bool(sent.broker) != bool(sent.account):
         raise HTTPException(422, "Send the broker and the account together, or neither.")
@@ -283,7 +298,7 @@ def change_plan(plan_id: UUID, sent: PlanIn, db: Db, owner: Owner):
     if not same or (sent.account and (sent.broker, sent.account) != (plan.broker, plan.account)):
         raise HTTPException(422, "The ticker, direction and account of a plan cannot change.")
     facts, _ = evaluate.load(db, owner.id)
-    _version(db, owner, plan, sent, facts, clock(db))
+    _version(db, owner, plan, sent, facts, clock(db), author)
     return _saved(db, owner, plan, facts)
 
 
@@ -300,14 +315,16 @@ def cancel_plan(plan_id: UUID, db: Db, owner: Owner):
 
 
 @router.post("/{plan_id}/accept")
-def accept_plan(plan_id: UUID, db: Db, owner: Owner):
-    """An agent's plan counts only once the user accepts it (D-031)."""
+def accept_plan(plan_id: UUID, sent: AcceptIn, db: Db, owner: Owner):
+    """An agent's plan counts only once the user accepts it (D-031): the version they saw."""
     store.lock(db, owner.id)
     plan = fetch(db, Plan, owner.id, plan_id)
     if states.state(plan, clock(db)) != states.AWAITING:
         raise HTTPException(
             409, "Only an open agent plan that is not yet accepted can be accepted."
         )
+    if len(_versions(db, owner.id, [plan.id]).get(plan.id, [])) != sent.version:
+        raise HTTPException(409, "The plan changed since you looked at it. Read it again.")
     plan.accepted_at = func.clock_timestamp()
     db.flush()
     db.refresh(plan)

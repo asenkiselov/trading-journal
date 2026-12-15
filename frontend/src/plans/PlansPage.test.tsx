@@ -106,7 +106,7 @@ test('says when there are no plans', async () => {
   expect(await screen.findByTestId('plan-empty')).toBeTruthy();
 });
 
-test('accepts an agent plan', async () => {
+test('accepts an agent plan, naming the version shown', async () => {
   const calls = server({
     'GET /api/plans': [200, [plan({ state: 'awaiting_acceptance', byAgent: true })]],
     'GET /api/setups': [200, { items: [] }],
@@ -115,6 +115,7 @@ test('accepts an agent plan', async () => {
   render(<PlansPage />);
   fireEvent.click(await screen.findByTestId('plan-accept'));
   await waitFor(() => expect(calls.sent('POST')).toHaveLength(1));
+  expect(calls.sent('POST')[0].body).toEqual({ version: 1 });
 });
 
 test('the form sizes the plan as it is typed and has no time or size fields', async () => {

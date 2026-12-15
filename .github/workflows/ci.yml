@@ -92,7 +92,7 @@ jobs:
           echo "$CI_DB_PASSWORD" > "$RUNNER_TEMP/db_password"
           chmod 644 "$RUNNER_TEMP/db_password"
           ARGS="--network host -e ENV_NAME=dev -e DB_NAME=journal_dev -e HOST=127.0.0.1
-                -e DB_PASSWORD_FILE=/run/secrets/db_password
+                -e DB_PASSWORD_FILE=/run/secrets/db_password -e SECRETS_DIR=/tmp/agent-secrets
                 -v $RUNNER_TEMP/db_password:/run/secrets/db_password:ro"
           docker run --rm $ARGS trading-journal:ci alembic upgrade head
           docker run -d --name app $ARGS trading-journal:ci
@@ -102,6 +102,9 @@ jobs:
           echo "$E2E_PASSWORD" | docker exec -i app python -m app.users create "$E2E_USERNAME" --password-stdin
       - run: npm ci && npx playwright install --with-deps chromium && npm run e2e
         working-directory: frontend
+        env:
+          # agent keys go to a folder inside the container; the test reads one from there
+          E2E_KEY_COMMAND: docker exec app cat /tmp/agent-secrets/{file}
       - if: failure()
         run: docker logs app
 
