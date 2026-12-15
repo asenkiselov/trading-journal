@@ -13,6 +13,8 @@ import { SideMenu } from './SideMenu';
 import { WatchlistPage } from './plans/WatchlistPage';
 import { PlansPage } from './plans/PlansPage';
 import { PlanDetailPage } from './plans/PlanDetail';
+import { AgentEntriesPage } from './agents/AgentEntriesPage';
+import { AgentKeysPage } from './agents/AgentKeysPage';
 import { SignIn } from './SignIn';
 import { SyncStatus } from './sync/SyncStatus';
 import { TradeDetail } from './trades/TradeDetail';
@@ -43,6 +45,8 @@ function Journal() {
         {route.page === 'watchlist' && <WatchlistPage />}
         {route.page === 'plans' && <PlansPage />}
         {route.page === 'plan' && <PlanDetailPage key={route.id} id={route.id} />}
+        {route.page === 'agent-entries' && <AgentEntriesPage />}
+        {route.page === 'agent-keys' && <AgentKeysPage />}
       </div>
     </div>
   );

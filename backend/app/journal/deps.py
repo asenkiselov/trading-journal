@@ -18,7 +18,14 @@ def signed_in(request: Request) -> User:
     return request.state.user
 
 
+def actor(request: Request) -> str:
+    """Who writes: the agent's name for a key (D8ba-3), else the signed-in user's."""
+    agent = getattr(request.state, "agent", None)
+    return agent.author if agent else request.state.user.username
+
+
 Db = Annotated[Session, Depends(database)]
+Actor = Annotated[str, Depends(actor)]
 Owner = Annotated[User, Depends(signed_in)]
 
 

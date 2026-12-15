@@ -235,7 +235,17 @@ class Journal:
             "screenshots": [attachment_view(a) for a in self.attachments.get(row.id, [])],
             "tranches": tranches,
             "fills": [self.fill_view(i) for i in fill_ids],
+            "agentEntries": self.agent_entries(row),
         }
+
+    def agent_entries(self, row):
+        """Values agents offered for this trade that wait for the user (API-P0-012)."""
+        # imported here: the agents package builds on the journal
+        from app.agents import entries
+        from app.agents.models import AgentEntry
+
+        query = entries.pending_query(self.owner_id).where(AgentEntry.trade_id == row.id)
+        return [entries.view(e) for e in self.db.scalars(query.order_by(AgentEntry.seq))]
 
     def fill_view(self, fill_id):
         record, fill = self.records[fill_id], self.fills[fill_id]

@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import auth
+from app.agents import entries_api, keys_api
 from app.backup import api as backup_api
 from app.db import database_is_up, make_engine
 from app.importer import api as import_api
@@ -34,6 +35,8 @@ def _cross_site_write(request, allowed_origins):
     """API-P0-003: a browser names the page that sends a write, so others are refused."""
     if request.method in ("GET", "HEAD", "OPTIONS"):
         return False
+    if "authorization" in request.headers and "origin" not in request.headers:
+        return False  # an agent, not a page; its key is checked with every request
     origin = request.headers.get("origin")
     own = f"{request.url.scheme}://{request.headers.get('host')}"
     return origin != own and origin not in allowed_origins
@@ -90,6 +93,8 @@ def create_app(settings=None):
     app.include_router(watchlist_api.router)
     app.include_router(plans_api.router)
     app.include_router(link_api.router)
+    app.include_router(keys_api.router)
+    app.include_router(entries_api.router)
 
     @app.get("/api/health")
     def health(response: Response, up: bool = Depends(database_is_up)):

@@ -14,7 +14,9 @@ export type Route =
   | { page: 'breaks' }
   | { page: 'watchlist' }
   | { page: 'plans' }
-  | { page: 'plan'; id: string };
+  | { page: 'plan'; id: string }
+  | { page: 'agent-entries' }
+  | { page: 'agent-keys' };
 
 export function query(filters: Filters) {
   const params = new URLSearchParams();
@@ -38,6 +40,8 @@ export function parseRoute(hash: string): Route {
   if (first === 'limits') return { page: 'limits' };
   if (first === 'breaks') return { page: 'breaks' };
   if (first === 'watchlist') return { page: 'watchlist' };
+  if (first === 'agent-entries') return { page: 'agent-entries' };
+  if (first === 'agent-keys') return { page: 'agent-keys' };
   if (first === 'plans' && id) return { page: 'plan', id: decodeURIComponent(id) };
   if (first === 'plans') return { page: 'plans' };
   if (first === 'trades' && id) return { page: 'trade', id: decodeURIComponent(id) };

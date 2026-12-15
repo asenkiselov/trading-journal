@@ -177,15 +177,15 @@ def test_an_agent_plan_waits_for_acceptance(api, db, ann, value):
     db.commit()
     found = api.get(f"/api/plans/{made['id']}").json()
     assert found["state"] == "awaiting_acceptance" and found["byAgent"] is True
-    accepted = api.post(f"/api/plans/{made['id']}/accept")
+    accepted = api.post(f"/api/plans/{made['id']}/accept", json={"version": 1})
     assert accepted.status_code == 200, accepted.text
     assert accepted.json()["state"] == "open" and accepted.json()["acceptedAt"]
-    assert api.post(f"/api/plans/{made['id']}/accept").status_code == 409
+    assert api.post(f"/api/plans/{made['id']}/accept", json={"version": 1}).status_code == 409
 
 
 def test_a_hand_plan_needs_no_acceptance(api, value):
     made = new_plan(api)
-    assert api.post(f"/api/plans/{made['id']}/accept").status_code == 409
+    assert api.post(f"/api/plans/{made['id']}/accept", json={"version": 1}).status_code == 409
 
 
 def test_another_owner_sees_nothing(api, other_api, value):

@@ -72,7 +72,16 @@ def signed_in_user(request):
 
 
 def require_sign_in(request: Request):
+    # imported here: the agent check builds on the user model and this module's list
+    from app.agents import access
+
+    request.state.agent = None
+    if access.key_in_address(request):
+        raise HTTPException(400, "Send an agent key in the Authorization header, not the address.")
     if (request.method, request.scope["route"].path) in PUBLIC:
+        return
+    if access.sent_key(request):
+        request.state.user, request.state.agent = access.agent_from(request)
         return
     user = signed_in_user(request)
     if not user:

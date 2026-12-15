@@ -167,6 +167,34 @@ A **plan** is made before the money moves: ticker, direction, account, setup, en
 - **Plan rules**: from the day plans came in, a trade with no linked plan, a plan with a FAIL verdict,
   or a first fill less than 24 hours after the plan is a break. Earlier trades keep the setup rule.
 
+## Agents
+Desk agents on this Mac can read the journal and offer plans and values, but never change your records
+or rules (spec 7).
+
+- **Keys**: make one on the Agent keys screen. It goes straight into the Keychain of the real copy, as
+  `trading-journal-agent-<your id>-<name>`, and is never shown. The app keeps only a fingerprint. A
+  copy without a Keychain or a secrets folder (`SECRETS_DIR`, used by the tests) cannot make keys.
+  Revoking a key stops it at once.
+- **Sending it**: `Authorization: Bearer <key>` on every request, from a program on this Mac. A key
+  in the address or from a web page is refused, and a key in an address ends up in the server's log,
+  so revoke one sent that way.
+- **What an agent may do**: read trades, positions, plans, the watchlist, limits, bans, breaks,
+  the account and sync status; add plans and watchlist entries, and change its own while no one else
+  has and you have not accepted them (you accept the version you see);
+  ask for a sync; and offer a value for a blank setup, first original stop, exit reason, mistake tags,
+  lesson, notes or sector.
+- **What it may not**: fills, cash, limits, bans, break reasons, keys, accepting or cancelling plans,
+  confirming anything, voids or deletes. Any new route is closed to agents until it is listed.
+- **Offered values** wait on the From agents screen and on the trade. Nothing counts until you confirm
+  it; you can also replace or reject it. If you fill the field first, the offer goes stale.
+
+```
+curl -H "Authorization: Bearer tj_made-up-key" http://127.0.0.1:8000/api/rules/room
+curl -H "Authorization: Bearer tj_made-up-key" -H "Content-Type: application/json" \
+  -d '{"field": "stop", "value": {"price": "12.5"}}' \
+  http://127.0.0.1:8000/api/trades/<trade id>/agent-entries
+```
+
 ## Importing your old trade log
 Once, to bring setups, stops and notes from a spreadsheet onto the trades the broker already brought in.
 The app reads the sheet `Trade Log` with the columns `#`, `Ticker`, `Setup`, `Entry Date`,
@@ -238,7 +266,8 @@ mv ~/Library/Application\ Support/trading-journal/real ~/Library/Application\ Su
 Then run the restore as above; it starts from a new, empty database.
 
 ## API
-Every route needs a signed-in session. Money, prices and quantities are sent and returned as text.
+Every route needs a signed-in session, or an agent key for the routes agents may use. Money, prices and
+quantities are sent and returned as text.
 
 | Route | Purpose |
 |-------|---------|
@@ -264,8 +293,12 @@ Every route needs a signed-in session. Money, prices and quantities are sent and
 | `GET/POST /api/watchlist`, `PATCH /api/watchlist/{id}`, `GET .../history` | The watchlist and every change to it |
 | `GET/POST /api/plans`, `GET/PUT /api/plans/{id}` | Plans with their versions and preview; a change adds a version |
 | `POST /api/plans/size` | Size and preview a plan without saving it |
-| `POST /api/plans/{id}/cancel`, `POST /api/plans/{id}/accept` | Cancel a plan; accept an agent's plan |
+| `POST /api/plans/{id}/cancel`, `POST /api/plans/{id}/accept` | Cancel a plan; accept an agent's plan, naming the version seen (`{"version": n}`) |
 | `GET/PUT /api/trades/{id}/plan`, `POST .../plan/confirm-stop` | A trade's plan, the others it could have, its suggestions |
+| `GET/POST /api/agent-keys`, `POST /api/agent-keys/{id}/revoke` | Agent keys: list, make (into the Keychain), revoke |
+| `POST /api/trades/{id}/agent-entries`, `POST /api/rules/sectors/agent-entries` | Agents only: offer a value for a blank field or sector |
+| `GET /api/agent-entries?state=&tradeId=` | Offered values waiting for you, or decided |
+| `POST /api/agent-entries/{id}/confirm`, `.../replace`, `.../reject` | Decide on an offered value |
 | `GET /api/breaks?status=&tradeId=` | Broken rules, how many wait for a reason, and what could not be checked |
 | `PUT /api/breaks/{id}/reason` | Write or reword the reason |
 | `POST /api/sync`, `GET /api/sync/status` | Ask for a sync; see the last one and its warnings |
