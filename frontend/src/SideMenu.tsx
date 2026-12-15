@@ -18,7 +18,7 @@ const PAGES = [
 
 export function SideMenu({ current }: { current: (typeof PAGES)[number]['page'] }) {
   // shown on every screen, so that a break is seen soon after it happens
-  const waiting = useBreaks().data?.counts.unexplained ?? 0;
+  const waiting = useBreaks().data?.counts?.unexplained ?? 0;
   const offered = useAgentEntries().data?.pending ?? 0;
   return (
     <nav aria-label="Main" className="flex flex-wrap gap-1 md:w-40 md:shrink-0 md:flex-col">
