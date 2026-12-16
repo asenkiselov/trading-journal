@@ -214,3 +214,38 @@ def test_real_data_commands_wait_for_an_unfinished_restore(repo, command):
         timeout=30,
     )
     assert result.returncode == 1 and "restore" in result.stderr
+
+
+def connector(*args, env=None):
+    return subprocess.run(
+        ["sh", str(SCRIPTS / "connector.sh"), *args],
+        capture_output=True, text=True, timeout=60, env=env,
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "args",
+    [(), ("real",), ("prod", "trading-journal-agent-x"), ("real", "other-item"),
+     ("real", "tj_made-up-key")],
+)  # fmt: skip
+def test_connector_explains_how_to_use_it(args):
+    result = connector(*args)
+    assert result.returncode == 2 and "Usage" in result.stderr
+    # stdout carries the MCP protocol, so nothing else may go there
+    assert result.stdout == ""
+
+
+def test_connector_reads_the_key_from_the_keychain_item_and_the_copys_port(tmp_path):
+    # a stand-in for uv records what the connector would be started with
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "uv").write_text('#!/bin/sh\necho "$@" > "$RECORD"\n')
+    (fake / "uv").chmod(0o755)
+    record = tmp_path / "record"
+    env = {"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path), "RECORD": str(record)}
+    result = connector("real", "trading-journal-agent-1-desk", "--files-dir", "/x", env=env)
+    assert result.returncode == 0, result.stderr
+    started = record.read_text()
+    assert "--key-item trading-journal-agent-1-desk" in started
+    assert "--url http://127.0.0.1:8400" in started and "--files-dir /x" in started
+    assert result.stdout == ""
