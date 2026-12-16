@@ -23,6 +23,7 @@ AGENT_ROUTES = {
     ("POST", "/api/sync"),
     ("POST", "/api/trades/{trade_id}/agent-entries"),
     ("POST", "/api/rules/sectors/agent-entries"),
+    ("POST", "/api/analyses"),  # research and market updates (8bb)
 }
 
 

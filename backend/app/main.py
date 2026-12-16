@@ -19,6 +19,7 @@ from app.journal import (
 from app.ledger import api as ledger_api
 from app.plans import api as plans_api
 from app.plans import link_api, watchlist_api
+from app.research import api as research_api
 from app.rules import api as rules_api
 from app.rules import breaks_api
 from app.settings import Settings
@@ -69,7 +70,9 @@ def create_app(settings=None):
             response = await call_next(request)
         if request.url.path.startswith("/api"):
             response.headers["Cache-Control"] = "no-store"
-        response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
+        # a route may set a stricter one, as research files do
+        if "content-security-policy" not in response.headers:
+            response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
@@ -95,6 +98,7 @@ def create_app(settings=None):
     app.include_router(link_api.router)
     app.include_router(keys_api.router)
     app.include_router(entries_api.router)
+    app.include_router(research_api.router)
 
     @app.get("/api/health")
     def health(response: Response, up: bool = Depends(database_is_up)):
