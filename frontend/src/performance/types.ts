@@ -143,3 +143,48 @@ export interface Equity {
   accounts: EquityAccount[];
   provisional: Provisional;
 }
+
+export interface SummaryFilter {
+  from: string | null;
+  to: string | null;
+  setupId: string | null;
+  direction: string | null;
+}
+
+/** One group of a breakdown or a mistakes table; small is under 10 trades. */
+export interface GroupRow {
+  key: string | number | null;
+  label: string;
+  trades: number;
+  wins: number;
+  losses: number;
+  breakEven: number;
+  winRate: string | null;
+  net: string;
+  expectancy: string | null;
+  averageR: RGroup;
+  small: boolean;
+}
+
+/** GET /api/statistics/breakdowns */
+export interface Breakdowns {
+  filter: SummaryFilter;
+  groups: {
+    setup: GroupRow[];
+    sector: GroupRow[];
+    direction: GroupRow[];
+    weekday: GroupRow[];
+    holding: GroupRow[];
+  };
+  provisional: Provisional;
+}
+
+/** GET /api/statistics/mistakes */
+export interface Mistakes {
+  filter: SummaryFilter;
+  overall: GroupRow[];
+  byRule: GroupRow[];
+  byTag: GroupRow[];
+  plans: GroupRow[];
+  provisional: Provisional;
+}

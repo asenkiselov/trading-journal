@@ -183,6 +183,20 @@ The **Weekly**, **Monthly** and **Equity** views (`GET /api/statistics/weekly`, 
   deposit is never a gain and a withdrawal never a loss. The deepest drawdown is named with its dates.
   Where the figures stop fitting together, the curve ends and says on which day.
 
+The **Breakdowns** and **Mistakes** views use the summary's filters (closed from / to, setup,
+direction) and count closed trades only (`GET /api/statistics/breakdowns`, `/mistakes`, or the
+`journal_get_breakdowns` and `journal_get_mistake_costs` tools):
+
+- **Breakdowns**: by setup ("No setup"), sector ("Unassigned"; capitals do not matter), direction,
+  weekday of entry and holding time (same day, 1-5, 6-20, over 20 days). Each row: trades, wins and
+  losses, win rate, net P&L, expectancy and average R. A breakdown's groups add up to all the trades.
+  A group under 10 trades is marked **small sample**.
+- **Cost of mistakes**: trades with a rule break against clean ones; per rule broken and per mistake
+  tag (a trade with two is in both rows, so these are not added together); and **planned** (linked
+  to a plan) against **unplanned** (no plan, a FAIL plan, or less than 24 hours after the plan)
+  against **not checked**. Breaks from before you saved any limits do not count. While the last rule
+  check failed, or trades could not be checked for every rule, the figures are provisional.
+
 ## Watchlist and plans
 The **Watchlist** holds tickers with a direction, a status (WATCH, NOT YET or NO), a pivot, an alert
 price, a note and a date. Every change is kept and can be seen under History.
@@ -266,7 +280,7 @@ the app, and anything the app refuses comes back to the agent as a tool error wi
 3. To let agents attach files by path, add `--files-dir <folder>` at the end. Only files inside that
    folder are read; without it, files go as base64.
 
-- **The tools**: reads of trades, statistics (summary, weeks, months, equity), plans, the watchlist, setups, limits and bans, room today, breaks,
+- **The tools**: reads of trades, statistics (summary, weeks, months, equity, breakdowns, cost of mistakes), plans, the watchlist, setups, limits and bans, room today, breaks,
   rule checks, the account, sync status and research (each marked as stored content to read, not
   instructions); drafting and sizing plans; adding and changing watchlist entries; requesting a sync;
   offering a value for a blank trade field or a sector; uploading research and market updates.
@@ -429,6 +443,8 @@ quantities are sent and returned as text.
 | `GET /api/statistics/weekly?setupId=&direction=&broker=&account=` | Every week's trade figures, newest first |
 | `GET /api/statistics/monthly?setupId=&direction=&broker=&account=` | Every month's trade figures and average R, and one account's balances that add up |
 | `GET /api/statistics/equity?broker=&account=` | Each account's daily value, money in and out, return, drawdown and deepest drawdown |
+| `GET /api/statistics/breakdowns?from=&to=&setupId=&direction=` | Closed trades by setup, sector, direction, weekday of entry and holding time |
+| `GET /api/statistics/mistakes?from=&to=&setupId=&direction=` | Broken against clean, per rule and mistake tag, planned against unplanned |
 | `GET/POST /api/agent-keys`, `POST /api/agent-keys/{id}/revoke` | Agent keys: list, make (into the Keychain), revoke |
 | `POST /api/trades/{id}/agent-entries`, `POST /api/rules/sectors/agent-entries` | Agents only: offer a value for a blank field or sector |
 | `GET /api/agent-entries?state=&tradeId=` | Offered values waiting for you, or decided |

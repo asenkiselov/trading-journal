@@ -10,10 +10,14 @@ from fastapi.exceptions import RequestValidationError
 
 from app.journal import store
 from app.journal.deps import Db, Owner
+from app.journal.models import MistakeTag, TradeMistakeTag
 from app.journal.views import Journal, money
 from app.ledger import figures, history
 from app.ledger.balance import ZERO
-from app.performance import balances, equity, periods, stats
+from app.performance import balances, breakdowns, equity, mistakes, periods, stats
+from app.plans.models import Plan
+from app.rules.bans import ticker_key
+from app.rules.models import BreakCheck, BreakRow, TickerSector
 from app.sync.run import today
 from app.sync.status import status
 
@@ -109,6 +113,36 @@ Broker = Annotated[str | None, Query(max_length=20)]
 AccountName = Annotated[str | None, Query(max_length=32)]
 
 
+def _ordered(start, end):
+    if start and end and end < start:
+        raise RequestValidationError([{"loc": ("query", "to"), "type": "before_from"}])
+
+
+def _picked(trades, start, end, setup_id, direction):
+    """Closed trades by exit date; open ones are those open now (D9a-1)."""
+    picked = []
+    for item, result in trades:
+        if not _wanted(item, direction, setup_id):
+            continue
+        exited = item["exitDate"] and date.fromisoformat(item["exitDate"])
+        if result.result == "open" or _in_range(exited, start, end):
+            picked.append((item, result))
+    return picked
+
+
+def _summary_filter(start, end, setup_id, direction):
+    return {
+        "from": start and start.isoformat(),
+        "to": end and end.isoformat(),
+        "setupId": setup_id and str(setup_id),
+        "direction": direction,
+    }
+
+
+From = Annotated[date | None, Query(alias="from")]
+To = Annotated[date | None, Query(alias="to")]
+
+
 @router.get("/statistics")
 def read_statistics(
     db: Db,
@@ -118,24 +152,11 @@ def read_statistics(
     setup_id: Setup = None,
     direction: Direction = None,
 ):
-    if start and end and end < start:
-        raise RequestValidationError([{"loc": ("query", "to"), "type": "before_from"}])
+    _ordered(start, end)
     trades, _, accounts, _, provisional = _load(db, owner.id)
-    picked = []
-    for item, result in trades:
-        if not _wanted(item, direction, setup_id):
-            continue
-        exited = item["exitDate"] and date.fromisoformat(item["exitDate"])
-        # closed trades by exit date; open ones are those open now (D9a-1)
-        if result.result == "open" or _in_range(exited, start, end):
-            picked.append(result)
+    picked = [result for _, result in _picked(trades, start, end, setup_id, direction)]
     return {
-        "filter": {
-            "from": start and start.isoformat(),
-            "to": end and end.isoformat(),
-            "setupId": setup_id and str(setup_id),
-            "direction": direction,
-        },
+        "filter": _summary_filter(start, end, setup_id, direction),
         "trades": stats.figures(picked),
         "accounts": accounts,
         "provisional": provisional,
@@ -274,3 +295,105 @@ def read_equity(db: Db, owner: Owner, broker: Broker = None, account: AccountNam
         ],
         "provisional": provisional,
     }
+
+
+@router.get("/statistics/breakdowns")
+def read_breakdowns(
+    db: Db,
+    owner: Owner,
+    start: From = None,
+    end: To = None,
+    setup_id: Setup = None,
+    direction: Direction = None,
+):
+    _ordered(start, end)
+    trades, _, _, _, provisional = _load(db, owner.id)
+    sectors = {r.symbol: r.sector for r in db.scalars(store.owned(TickerSector, owner.id))}
+    pairs = [
+        (
+            breakdowns.Facts(
+                setup=item["setup"] and (item["setup"]["id"], item["setup"]["name"]),
+                sector=sectors.get(ticker_key(item["symbol"])),
+                direction=item["direction"],
+                entry=date.fromisoformat(item["entryDate"]),
+            ),
+            result,
+        )
+        for item, result in _picked(trades, start, end, setup_id, direction)
+    ]
+    return {
+        "filter": _summary_filter(start, end, setup_id, direction),
+        "groups": breakdowns.breakdowns(pairs),
+        "provisional": provisional,
+    }
+
+
+def _marks(db, owner_id):
+    """Each trade's open breaks, mistake tags and plan link: each table read once.
+
+    A retrospective break, from before any limits were saved, was no rule the trader could follow
+    then, so it does not count (D9c-7).
+    """
+    rules, tags, linked = {}, {}, set()
+    open_breaks = store.owned(BreakRow, owner_id).where(
+        BreakRow.cleared_at.is_(None),
+        BreakRow.trade_id.is_not(None),
+        BreakRow.retrospective.is_(False),
+    )
+    for found in db.scalars(open_breaks):
+        rules.setdefault(str(found.trade_id), set()).add(found.rule)
+    names = {t.id: t.name for t in db.scalars(store.owned(MistakeTag, owner_id))}
+    for link in db.scalars(store.owned(TradeMistakeTag, owner_id)):
+        if link.tag_id in names:
+            tags.setdefault(str(link.trade_id), set()).add((str(link.tag_id), names[link.tag_id]))
+    plans = store.owned(Plan, owner_id).where(Plan.trade_id.is_not(None))
+    linked = {str(plan.trade_id) for plan in db.scalars(plans)}
+
+    def marks_of(trade_id):
+        return mistakes.Marks(
+            rules=frozenset(rules.get(trade_id, ())),
+            tags=frozenset(tags.get(trade_id, ())),
+            linked=trade_id in linked,
+        )
+
+    return marks_of
+
+
+@router.get("/statistics/mistakes")
+def read_mistakes(
+    db: Db,
+    owner: Owner,
+    start: From = None,
+    end: To = None,
+    setup_id: Setup = None,
+    direction: Direction = None,
+):
+    _ordered(start, end)
+    trades, _, _, _, provisional = _load(db, owner.id)
+    marks_of = _marks(db, owner.id)
+    picked = _picked(trades, start, end, setup_id, direction)
+    pairs = [(marks_of(item["id"]), result) for item, result in picked]
+    closed = {item["id"] for item, result in picked if result.result != "open"}
+    reasons = provisional["reasons"] + _unchecked(db, owner.id, closed)
+    return {
+        "filter": _summary_filter(start, end, setup_id, direction),
+        **mistakes.mistakes(pairs),
+        "provisional": {"provisional": bool(reasons), "reasons": reasons},
+    }
+
+
+def _unchecked(db, owner_id, closed):
+    """A trade the rules could not check counts as clean: say so, and when checking failed."""
+    check = db.scalars(store.owned(BreakCheck, owner_id)).first()
+    if check is None or check.checked_at is None:
+        return ["The trades have not been checked against the rules yet."]
+    said = []
+    if check.failed_at:
+        said.append("The last rule check failed, so some breaks may be missing.")
+    count = len({found["tradeId"] for found in check.unknown or []} & closed)
+    if count:
+        said.append(
+            f"{_plural(count, 'trade', 'trades')} could not be checked for every rule, so "
+            f"{'it' if count == 1 else 'they'} may count as clean."
+        )
+    return said

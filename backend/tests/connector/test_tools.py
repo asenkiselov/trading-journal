@@ -479,3 +479,20 @@ def test_weeks_months_and_equity_through_the_connector(api, connector):
     refused(call(connector, "journal_get_weekly", {"direction": "sideways"}))
     refused(call(connector, "journal_get_monthly", {"broker": "test"}))
     refused(call(connector, "journal_get_equity", {"broker": "test", "account": "NOPE"}))
+
+
+def test_breakdowns_and_mistake_costs_through_the_connector(api, connector):
+    a_trade(api)
+    shown = ok(call(connector, "journal_get_breakdowns", {"direction": "long"}))
+    assert shown["notice"] == NOTICE and shown["data"]["filter"]["direction"] == "long"
+    assert set(shown["data"]["groups"]) == {"setup", "sector", "direction", "weekday", "holding"}
+    costs = ok(call(connector, "journal_get_mistake_costs", {"from_date": "2024-01-01"}))
+    assert {"overall", "byRule", "byTag", "plans"} <= set(costs["data"])
+    refused(call(connector, "journal_get_breakdowns", {"direction": "sideways"}))
+    refused(
+        call(
+            connector,
+            "journal_get_mistake_costs",
+            {"from_date": "2024-02-01", "to_date": "2024-01-01"},
+        )
+    )
