@@ -11,6 +11,9 @@ import { percent } from '@/format';
 import { money } from '@/money';
 import type { Setup } from '@/types';
 import { useLoad } from '@/useLoad';
+import { EquityView } from './EquityChart';
+import { PeriodsView } from './PeriodsView';
+import { Provisional } from './Provisional';
 import type { AccountFigures, RGroup, Statistics } from './types';
 
 const NA = 'n/a';
@@ -161,7 +164,7 @@ function Filters({
   );
 }
 
-export function StatisticsPage() {
+function SummaryView() {
   // what is typed, and the last filter that makes sense, which is what is loaded
   const [draft, setDraft] = useState<Filter>(NO_FILTER);
   const [filter, setFilter] = useState<Filter>(NO_FILTER);
@@ -186,10 +189,7 @@ export function StatisticsPage() {
     : [];
 
   return (
-    <section aria-labelledby="statistics-heading" className="space-y-4">
-      <h2 id="statistics-heading" className="text-lg font-semibold">
-        Statistics
-      </h2>
+    <div className="space-y-4">
       <Filters filter={draft} setups={setups} set={change} />
       {backwards && (
         <p data-testid="statistics-filter-problem" role="alert" className="text-loss text-sm">
@@ -202,20 +202,7 @@ export function StatisticsPage() {
           {error}
         </p>
       )}
-      {data?.provisional.provisional && (
-        <div
-          data-testid="statistics-provisional"
-          role="status"
-          className="border-warn bg-warn-soft rounded-md border p-3 text-sm"
-        >
-          <p className="font-semibold">Provisional: these figures may still change.</p>
-          <ul className="list-disc pl-5">
-            {data.provisional.reasons.map((reason, index) => (
-              <li key={index}>{reason}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <Provisional state={data?.provisional} />
       {t && c && (
         <>
           {c.closed === 0 && (
@@ -300,6 +287,42 @@ export function StatisticsPage() {
           ))}
         </section>
       )}
+    </div>
+  );
+}
+
+const VIEWS = {
+  summary: 'Summary',
+  weekly: 'Weekly',
+  monthly: 'Monthly',
+  equity: 'Equity',
+} as const;
+type View = keyof typeof VIEWS;
+
+export function StatisticsPage() {
+  const [view, setView] = useState<View>('summary');
+  return (
+    <section aria-labelledby="statistics-heading" className="space-y-4">
+      <h2 id="statistics-heading" className="text-lg font-semibold">
+        Statistics
+      </h2>
+      <div role="group" aria-label="View" className="flex flex-wrap gap-2">
+        {(Object.keys(VIEWS) as View[]).map((name) => (
+          <Button
+            key={name}
+            type="button"
+            data-testid={`statistics-view-${name}`}
+            aria-pressed={view === name}
+            className={view === name ? '' : 'bg-transparent text-foreground border'}
+            onClick={() => setView(name)}
+          >
+            {VIEWS[name]}
+          </Button>
+        ))}
+      </div>
+      {view === 'summary' && <SummaryView />}
+      {(view === 'weekly' || view === 'monthly') && <PeriodsView key={view} kind={view} />}
+      {view === 'equity' && <EquityView />}
     </section>
   );
 }

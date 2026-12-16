@@ -465,3 +465,17 @@ def test_statistics_through_the_connector(api, connector):
     assert shown["data"]["filter"]["direction"] == "long"
     assert shown["data"]["trades"]["counts"]["open"] == 1
     refused(call(connector, "journal_get_statistics", {"direction": "sideways"}))
+
+
+def test_weeks_months_and_equity_through_the_connector(api, connector):
+    a_trade(api)
+    weekly = ok(call(connector, "journal_get_weekly", {"direction": "long"}))
+    assert weekly["notice"] == NOTICE and weekly["data"]["filter"]["direction"] == "long"
+    assert "weeks" in weekly["data"] and "provisional" in weekly["data"]
+    monthly = ok(call(connector, "journal_get_monthly", {}))
+    assert "months" in monthly["data"] and "balancesFor" in monthly["data"]
+    equity = ok(call(connector, "journal_get_equity", {}))
+    assert "accounts" in equity["data"]
+    refused(call(connector, "journal_get_weekly", {"direction": "sideways"}))
+    refused(call(connector, "journal_get_monthly", {"broker": "test"}))
+    refused(call(connector, "journal_get_equity", {"broker": "test", "account": "NOPE"}))

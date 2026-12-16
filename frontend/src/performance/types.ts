@@ -55,3 +55,91 @@ export interface Statistics {
   accounts: AccountFigures[];
   provisional: { provisional: boolean; reasons: string[] };
 }
+
+export interface Provisional {
+  provisional: boolean;
+  reasons: string[];
+}
+
+export interface AccountName {
+  broker: string;
+  account: string;
+}
+
+export interface PeriodFilter {
+  setupId: string | null;
+  direction: string | null;
+  broker: string | null;
+  account: string | null;
+}
+
+interface PeriodRow {
+  trades: number;
+  wins: number;
+  losses: number;
+  breakEven: number;
+  net: string;
+  winRate: string | null;
+}
+
+export interface WeekRow extends PeriodRow {
+  week: string;
+}
+
+/** One account's month: start + trade net + deposits + withdrawals + other = end. */
+export interface Balance {
+  start: string | null;
+  end: string | null;
+  endDate: string | null;
+  tradeNet: string;
+  deposits: string;
+  withdrawals: string;
+  other: string | null;
+  /** this month: what moved after the broker's latest value */
+  notYetValued: string | null;
+}
+
+export interface MonthRow extends PeriodRow {
+  month: string;
+  averageR: RGroup;
+  balance: Balance | null;
+}
+
+/** GET /api/statistics/weekly */
+export interface Weekly {
+  filter: PeriodFilter;
+  accounts: AccountName[];
+  weeks: WeekRow[];
+  provisional: Provisional;
+}
+
+/** GET /api/statistics/monthly */
+export interface Monthly {
+  filter: PeriodFilter;
+  balancesFor: AccountName | null;
+  accounts: AccountName[];
+  months: MonthRow[];
+  provisional: Provisional;
+}
+
+export interface EquityPoint {
+  date: string;
+  value: string;
+  flow: string;
+  return: string;
+  drawdown: string;
+  approximate: boolean;
+}
+
+export interface EquityAccount extends AccountName {
+  approximate: boolean;
+  points: EquityPoint[];
+  deepest: { drawdown: string; peak: string; low: string } | null;
+  brokenOn: string | null;
+}
+
+/** GET /api/statistics/equity */
+export interface Equity {
+  accounts: EquityAccount[];
+  provisional: Provisional;
+}
