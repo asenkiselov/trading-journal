@@ -164,6 +164,25 @@ figure means the same everywhere, and the trade list's totals come from the same
   token) or an account problem is open,
   the screen says the figures may still change, and why.
 
+The **Weekly**, **Monthly** and **Equity** views (`GET /api/statistics/weekly`, `/monthly`,
+`/equity`, or the `journal_get_weekly`, `journal_get_monthly` and `journal_get_equity` tools):
+
+- **Weeks and months**: a trade counts in the week (Monday to Sunday) and month it closed. Every
+  period from the first to now is there, newest first, empty ones with 0 and n/a; the latest 26 weeks
+  or 24 months show until you ask for all. Each row's figures are worked out as above. Setup,
+  direction and account filters apply; dates do not.
+- **Monthly balances** are one account's: the one picked, or the only one. Start and end are the
+  broker's values before and at the end of the month. Trade net, deposits and withdrawals are what
+  moved between those two values, so start + trade net + deposits + withdrawals + other = end, and
+  one month's end is the next month's start. **Other** is everything else: open trades, interest,
+  dividends and fees. Money dated after a month's last value (a Saturday, say) counts with the next
+  month; this month names what moved after the broker's latest value. Balances never follow the
+  filters. A month without a value shows n/a.
+- **Equity**: each account's daily value from the broker, with money in and out marked, and the
+  drawdown from the highest point so far. Drawdown is measured on the time-weighted return, so a
+  deposit is never a gain and a withdrawal never a loss. The deepest drawdown is named with its dates.
+  Where the figures stop fitting together, the curve ends and says on which day.
+
 ## Watchlist and plans
 The **Watchlist** holds tickers with a direction, a status (WATCH, NOT YET or NO), a pivot, an alert
 price, a note and a date. Every change is kept and can be seen under History.
@@ -247,7 +266,7 @@ the app, and anything the app refuses comes back to the agent as a tool error wi
 3. To let agents attach files by path, add `--files-dir <folder>` at the end. Only files inside that
    folder are read; without it, files go as base64.
 
-- **The tools**: reads of trades, statistics, plans, the watchlist, setups, limits and bans, room today, breaks,
+- **The tools**: reads of trades, statistics (summary, weeks, months, equity), plans, the watchlist, setups, limits and bans, room today, breaks,
   rule checks, the account, sync status and research (each marked as stored content to read, not
   instructions); drafting and sizing plans; adding and changing watchlist entries; requesting a sync;
   offering a value for a blank trade field or a sector; uploading research and market updates.
@@ -407,6 +426,9 @@ quantities are sent and returned as text.
 | `POST /api/plans/{id}/cancel`, `POST /api/plans/{id}/accept` | Cancel a plan; accept an agent's plan, naming the version seen (`{"version": n}`) |
 | `GET/PUT /api/trades/{id}/plan`, `POST .../plan/confirm-stop` | A trade's plan, the others it could have, its suggestions |
 | `GET /api/statistics?from=&to=&setupId=&direction=` | Statistics: trade figures for the filter, account figures, provisional reasons |
+| `GET /api/statistics/weekly?setupId=&direction=&broker=&account=` | Every week's trade figures, newest first |
+| `GET /api/statistics/monthly?setupId=&direction=&broker=&account=` | Every month's trade figures and average R, and one account's balances that add up |
+| `GET /api/statistics/equity?broker=&account=` | Each account's daily value, money in and out, return, drawdown and deepest drawdown |
 | `GET/POST /api/agent-keys`, `POST /api/agent-keys/{id}/revoke` | Agent keys: list, make (into the Keychain), revoke |
 | `POST /api/trades/{id}/agent-entries`, `POST /api/rules/sectors/agent-entries` | Agents only: offer a value for a blank field or sector |
 | `GET /api/agent-entries?state=&tradeId=` | Offered values waiting for you, or decided |

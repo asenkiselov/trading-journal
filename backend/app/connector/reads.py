@@ -14,6 +14,8 @@ NOTICE = f"Stored content {STORED}."
 
 Symbol = Annotated[str, Field(min_length=1, max_length=40, description="Ticker, e.g. AAA")]
 Day = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$", description="YYYY-MM-DD")]
+Broker = Annotated[str, Field(min_length=1, max_length=20, description="Broker, e.g. ibkr")]
+Account = Annotated[str, Field(min_length=1, max_length=32, description="The broker's account")]
 
 
 def stored(data):
@@ -171,6 +173,71 @@ def register(server, api):
             direction=direction,
             **{"from": from_date, "to": to_date},
         )
+
+    def account_of(broker, account):
+        return {"broker": broker, "account": account}
+
+    @tool(
+        server,
+        "journal_get_weekly",
+        "GET",
+        "/api/statistics/weekly",
+        "Weekly results",
+        read_only=True,
+    )
+    async def get_weekly(
+        setup_id: UUID | None = None,
+        direction: Literal["long", "short"] | None = None,
+        broker: Broker | None = None,
+        account: Account | None = None,
+    ) -> dict:
+        """One row per week (Monday to Sunday, newest first, empty weeks included) of the trades
+        closed in it: trades, wins, losses, break-even, net and win rate. Give the broker and the
+        account together, or neither."""
+        return await get(
+            "/api/statistics/weekly",
+            setupId=setup_id and str(setup_id),
+            direction=direction,
+            **account_of(broker, account),
+        )
+
+    @tool(
+        server,
+        "journal_get_monthly",
+        "GET",
+        "/api/statistics/monthly",
+        "Monthly results and balances",
+        read_only=True,
+    )
+    async def get_monthly(
+        setup_id: UUID | None = None,
+        direction: Literal["long", "short"] | None = None,
+        broker: Broker | None = None,
+        account: Account | None = None,
+    ) -> dict:
+        """One row per month (newest first) of the trades closed in it, with average R and how
+        many trades it rests on, and the account's balance: start, end, trade net, deposits,
+        withdrawals and other (open trades, interest, dividends, fees), which add up. Balances
+        are for one account: the one named, or the only one; filters never change them."""
+        return await get(
+            "/api/statistics/monthly",
+            setupId=setup_id and str(setup_id),
+            direction=direction,
+            **account_of(broker, account),
+        )
+
+    @tool(
+        server,
+        "journal_get_equity",
+        "GET",
+        "/api/statistics/equity",
+        "Equity curve and drawdown",
+        read_only=True,
+    )
+    async def get_equity(broker: Broker | None = None, account: Account | None = None) -> dict:
+        """Each account's daily value with money put in or taken out, its time-weighted return,
+        drawdown from the highest point (deposits are never gains) and the deepest drawdown."""
+        return await get("/api/statistics/equity", **account_of(broker, account))
 
     @tool(
         server,
