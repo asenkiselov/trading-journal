@@ -241,6 +241,54 @@ def register(server, api):
 
     @tool(
         server,
+        "journal_get_breakdowns",
+        "GET",
+        "/api/statistics/breakdowns",
+        "Results by setup, sector, direction, weekday and holding time",
+        read_only=True,
+    )
+    async def get_breakdowns(
+        from_date: Day | None = None,
+        to_date: Day | None = None,
+        setup_id: UUID | None = None,
+        direction: Literal["long", "short"] | None = None,
+    ) -> dict:
+        """Closed trades grouped by setup, sector, direction, weekday of entry and holding time,
+        each group with trades, win rate, net, expectancy and average R; groups add up to the
+        total. Groups marked small have under 10 trades: do not draw conclusions from them."""
+        return await get(
+            "/api/statistics/breakdowns",
+            setupId=setup_id and str(setup_id),
+            direction=direction,
+            **{"from": from_date, "to": to_date},
+        )
+
+    @tool(
+        server,
+        "journal_get_mistake_costs",
+        "GET",
+        "/api/statistics/mistakes",
+        "What rule breaks and mistakes cost",
+        read_only=True,
+    )
+    async def get_mistake_costs(
+        from_date: Day | None = None,
+        to_date: Day | None = None,
+        setup_id: UUID | None = None,
+        direction: Literal["long", "short"] | None = None,
+    ) -> dict:
+        """Closed trades with a rule break against clean ones, per rule, per mistake tag, and
+        planned against unplanned against not checked. A trade with two breaks or tags is in
+        both rows, so per-rule and per-tag rows are not added together."""
+        return await get(
+            "/api/statistics/mistakes",
+            setupId=setup_id and str(setup_id),
+            direction=direction,
+            **{"from": from_date, "to": to_date},
+        )
+
+    @tool(
+        server,
         "journal_list_exit_reasons",
         "GET",
         "/api/exit-reasons",

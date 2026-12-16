@@ -11,7 +11,9 @@ import { percent } from '@/format';
 import { money } from '@/money';
 import type { Setup } from '@/types';
 import { useLoad } from '@/useLoad';
+import { BreakdownsView } from './BreakdownsView';
 import { EquityView } from './EquityChart';
+import { MistakesView } from './MistakesView';
 import { PeriodsView } from './PeriodsView';
 import { Provisional } from './Provisional';
 import type { AccountFigures, RGroup, Statistics } from './types';
@@ -20,11 +22,37 @@ const NA = 'n/a';
 type Filter = { from: string; to: string; setupId: string; direction: string };
 const NO_FILTER: Filter = { from: '', to: '', setupId: '', direction: '' };
 
-function address(filter: Filter) {
+function address(base: string, filter: Filter) {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(filter)) if (value) params.set(name, value);
   const text = params.toString();
-  return `/api/statistics${text ? `?${text}` : ''}`;
+  return `${base}${text ? `?${text}` : ''}`;
+}
+
+/** The summary's filters: what is typed, and the last filter that makes sense, which is loaded. */
+export function useSummaryFilter(base: string) {
+  const [draft, setDraft] = useState<Filter>(NO_FILTER);
+  const [filter, setFilter] = useState<Filter>(NO_FILTER);
+  const backwards = Boolean(draft.from && draft.to && draft.to < draft.from);
+  const change = (next: Filter) => {
+    setDraft(next);
+    if (!(next.from && next.to && next.to < next.from)) setFilter(next);
+    // a backwards range holds only the dates back; setup and direction still apply
+    else setFilter((loaded) => ({ ...loaded, setupId: next.setupId, direction: next.direction }));
+  };
+  const setups = useLoad<{ items: Setup[] }>('/api/setups').data?.items ?? [];
+  const bar = (
+    <>
+      <Filters filter={draft} setups={setups} set={change} />
+      {backwards && (
+        <p data-testid="statistics-filter-problem" role="alert" className="text-loss text-sm">
+          "Closed to" is before "Closed from"; the figures below are for the last range that made
+          sense.
+        </p>
+      )}
+    </>
+  );
+  return { path: address(base, filter), bar };
 }
 
 const plural = (count: number, one: string, many = `${one}s`) =>
@@ -165,18 +193,8 @@ function Filters({
 }
 
 function SummaryView() {
-  // what is typed, and the last filter that makes sense, which is what is loaded
-  const [draft, setDraft] = useState<Filter>(NO_FILTER);
-  const [filter, setFilter] = useState<Filter>(NO_FILTER);
-  const backwards = Boolean(draft.from && draft.to && draft.to < draft.from);
-  const change = (next: Filter) => {
-    setDraft(next);
-    if (!(next.from && next.to && next.to < next.from)) setFilter(next);
-    // a backwards range holds only the dates back; setup and direction still apply
-    else setFilter((loaded) => ({ ...loaded, setupId: next.setupId, direction: next.direction }));
-  };
-  const { data, error } = useLoad<Statistics>(address(filter));
-  const setups = useLoad<{ items: Setup[] }>('/api/setups').data?.items ?? [];
+  const { path, bar } = useSummaryFilter('/api/statistics');
+  const { data, error } = useLoad<Statistics>(path);
   const t = data?.trades;
   const c = t?.counts;
   const left = t?.r.leftOut;
@@ -190,13 +208,7 @@ function SummaryView() {
 
   return (
     <div className="space-y-4">
-      <Filters filter={draft} setups={setups} set={change} />
-      {backwards && (
-        <p data-testid="statistics-filter-problem" role="alert" className="text-loss text-sm">
-          "Closed to" is before "Closed from"; the figures below are for the last range that made
-          sense.
-        </p>
-      )}
+      {bar}
       {error && (
         <p data-testid="statistics-error" role="alert" className="text-loss">
           {error}
@@ -296,6 +308,8 @@ const VIEWS = {
   weekly: 'Weekly',
   monthly: 'Monthly',
   equity: 'Equity',
+  breakdowns: 'Breakdowns',
+  mistakes: 'Mistakes',
 } as const;
 type View = keyof typeof VIEWS;
 
@@ -323,6 +337,8 @@ export function StatisticsPage() {
       {view === 'summary' && <SummaryView />}
       {(view === 'weekly' || view === 'monthly') && <PeriodsView key={view} kind={view} />}
       {view === 'equity' && <EquityView />}
+      {view === 'breakdowns' && <BreakdownsView />}
+      {view === 'mistakes' && <MistakesView />}
     </section>
   );
 }
