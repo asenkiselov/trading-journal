@@ -13,6 +13,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    WithJsonSchema,
     model_validator,
 )
 from pydantic.alias_generators import to_camel
@@ -42,6 +43,8 @@ Number = Annotated[
     Decimal,
     BeforeValidator(_text_only),
     Field(max_digits=20, decimal_places=8, allow_inf_nan=False, le=LIMIT, ge=-LIMIT),
+    # only text is taken, so the schema an agent reads says text
+    WithJsonSchema({"type": "string", "description": 'A number as text, e.g. "12.5"'}),
 ]
 Positive = Annotated[Number, Field(gt=0)]
 When = Annotated[AwareDatetime, AfterValidator(_sensible_time)]

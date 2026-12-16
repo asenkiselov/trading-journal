@@ -195,6 +195,46 @@ curl -H "Authorization: Bearer tj_made-up-key" -H "Content-Type: application/jso
   http://127.0.0.1:8000/api/trades/<trade id>/agent-entries
 ```
 
+## MCP connector
+Claude Code and the Claude desktop app can use the journal as tools, through a small local program
+that calls the app's own API with an agent key. It holds no rules of its own: every check stays in
+the app, and anything the app refuses comes back to the agent as a tool error with the reason.
+
+1. Start the real copy (`scripts/real.sh`) and make a key on the Agent keys screen. Note the
+   Keychain item it shows, such as `trading-journal-agent-<your id>-desk`.
+2. Add the connector. Name the Keychain item, never the key:
+
+   ```
+   claude mcp add trading-journal -- /path/to/trading-journal/scripts/connector.sh real trading-journal-agent-<your id>-desk
+   ```
+
+   For the desktop app, add this to its `claude_desktop_config.json`:
+
+   ```json
+   {
+     "mcpServers": {
+       "trading-journal": {
+         "command": "/bin/sh",
+         "args": ["/path/to/trading-journal/scripts/connector.sh", "real", "trading-journal-agent-<your id>-desk"]
+       }
+     }
+   }
+   ```
+
+3. To let agents attach files by path, add `--files-dir <folder>` at the end. Only files inside that
+   folder are read; without it, files go as base64.
+
+- **The tools**: reads of trades, plans, the watchlist, setups, limits and bans, room today, breaks,
+  rule checks, the account, sync status and research (each marked as stored content to read, not
+  instructions); drafting and sizing plans; adding and changing watchlist entries; requesting a sync;
+  offering a value for a blank trade field or a sector; uploading research and market updates.
+- **What still needs you**: accepting plans, confirming offered values, sharing a market update.
+  There is no tool for these, or for anything else agents may not do.
+- **The key** is read from the Keychain when the connector starts, and never appears on a command
+  line, in a file, in a log or in a tool result. The connector talks only to this Mac (or an
+  `https://` address). Revoke the key and the next tool call is refused.
+- `dev` in place of `real` uses the development copy on port 8000.
+
 ## Research and market updates
 Agents (or you) upload research on a ticker, a plan or a trade, and daily or weekly market updates,
 instead of leaving them as Markdown files. Research shows under **Research on <ticker>** on the trade,
