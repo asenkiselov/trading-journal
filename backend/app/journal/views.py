@@ -37,22 +37,6 @@ def _rounded(value, step):
         return format(value.quantize(step, ROUND_HALF_UP), "f")
 
 
-def totals(closed):
-    """Figures for a set of closed trades' results (PERF-P0-003). Money as shown, to the cent."""
-    wins = [r.net_cents for r in closed if r.result == "win"]
-    losses = [-r.net_cents for r in closed if r.result == "loss"]
-    decided = len(wins) + len(losses)
-    ratio = None
-    if wins and sum(losses):
-        ratio = (sum(wins) / len(wins)) / (sum(losses) / len(losses))
-    return {
-        "closed": len(closed),
-        "net": money(sum((r.net_cents for r in closed), Decimal(0))),
-        "winRate": number(Decimal(len(wins)) / decided, 4) if decided else None,
-        "winLossRatio": number(ratio, 4),
-    }
-
-
 class Journal:
     """One owner's trades, worked out once per request."""
 

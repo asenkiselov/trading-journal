@@ -456,3 +456,12 @@ def test_each_tool_calls_the_route_it_declares():
         pattern = "^" + re.sub(r"\\\{[a-z_]+\\\}", "[^/]+", re.escape(path)) + "$"
         assert len(seen) == 1, (name, seen)
         assert seen[0][0] == method and re.match(pattern, seen[0][1]), (name, seen)
+
+
+def test_statistics_through_the_connector(api, connector):
+    a_trade(api)
+    shown = ok(call(connector, "journal_get_statistics", {"direction": "long"}))
+    assert shown["notice"] == NOTICE
+    assert shown["data"]["filter"]["direction"] == "long"
+    assert shown["data"]["trades"]["counts"]["open"] == 1
+    refused(call(connector, "journal_get_statistics", {"direction": "sideways"}))

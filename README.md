@@ -141,6 +141,29 @@ break (at least 30), and win rate × win/loss ratio over the last 20 closed trad
 that cannot be confirmed, for example after a failed check or a week without a sync, is "not certain".
 You switch the tier yourself.
 
+## Statistics
+The Statistics screen works out every figure from your trades and cash items; nothing is typed.
+Agents read the same figures (`GET /api/statistics`, or the `journal_get_statistics` tool), so a
+figure means the same everywhere, and the trade list's totals come from the same place.
+
+- **Filters**: closed from / to (by exit date, so a period shows what closed in it), setup and
+  direction. The open count is the trades open now. Account figures are not filtered.
+- **Trades**: closed, open, wins, losses and break-even. Voided trades never count. A trade that ends
+  exactly at $0.00 is break-even: closed, but neither a win nor a loss.
+- **Results**: win rate = wins / (wins + losses); average and biggest winner and loser; win/loss
+  ratio = average winner / average loser; expectancy = net P&L per closed trade; profitability = win
+  rate × win/loss ratio (above 1 is profitable); average days held by winners and by losers.
+- **R multiples**: average R overall, for winners and for losers, each with "n of m trades". Only
+  reviewed trades with a known stop count; the rest are listed by reason (needs review, estimated stop).
+- **n/a** means there is nothing to divide by, such as a win/loss ratio with no losers. It is never
+  shown as 0.
+- **Accounts**: initial capital, first and last trade, deposits, withdrawals, net put in, trading
+  P&L, balance and return, as on the Account screen.
+- **Provisional**: while a sync warning (a position that differs from the broker, an unmatched
+  borrow fee, a possible duplicate, a trade whose fills no longer count, a skipped line, a refused
+  token) or an account problem is open,
+  the screen says the figures may still change, and why.
+
 ## Watchlist and plans
 The **Watchlist** holds tickers with a direction, a status (WATCH, NOT YET or NO), a pivot, an alert
 price, a note and a date. Every change is kept and can be seen under History.
@@ -224,7 +247,7 @@ the app, and anything the app refuses comes back to the agent as a tool error wi
 3. To let agents attach files by path, add `--files-dir <folder>` at the end. Only files inside that
    folder are read; without it, files go as base64.
 
-- **The tools**: reads of trades, plans, the watchlist, setups, limits and bans, room today, breaks,
+- **The tools**: reads of trades, statistics, plans, the watchlist, setups, limits and bans, room today, breaks,
   rule checks, the account, sync status and research (each marked as stored content to read, not
   instructions); drafting and sizing plans; adding and changing watchlist entries; requesting a sync;
   offering a value for a blank trade field or a sector; uploading research and market updates.
@@ -383,6 +406,7 @@ quantities are sent and returned as text.
 | `POST /api/plans/size` | Size and preview a plan without saving it |
 | `POST /api/plans/{id}/cancel`, `POST /api/plans/{id}/accept` | Cancel a plan; accept an agent's plan, naming the version seen (`{"version": n}`) |
 | `GET/PUT /api/trades/{id}/plan`, `POST .../plan/confirm-stop` | A trade's plan, the others it could have, its suggestions |
+| `GET /api/statistics?from=&to=&setupId=&direction=` | Statistics: trade figures for the filter, account figures, provisional reasons |
 | `GET/POST /api/agent-keys`, `POST /api/agent-keys/{id}/revoke` | Agent keys: list, make (into the Keychain), revoke |
 | `POST /api/trades/{id}/agent-entries`, `POST /api/rules/sectors/agent-entries` | Agents only: offer a value for a blank field or sector |
 | `GET /api/agent-entries?state=&tradeId=` | Offered values waiting for you, or decided |

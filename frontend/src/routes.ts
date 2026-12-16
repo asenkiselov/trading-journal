@@ -14,6 +14,7 @@ export type Route =
   | { page: 'breaks' }
   | { page: 'watchlist' }
   | { page: 'market' }
+  | { page: 'statistics' }
   | { page: 'plans' }
   | { page: 'plan'; id: string }
   | { page: 'agent-entries' }
@@ -42,6 +43,7 @@ export function parseRoute(hash: string): Route {
   if (first === 'breaks') return { page: 'breaks' };
   if (first === 'watchlist') return { page: 'watchlist' };
   if (first === 'market') return { page: 'market' };
+  if (first === 'statistics') return { page: 'statistics' };
   if (first === 'agent-entries') return { page: 'agent-entries' };
   if (first === 'agent-keys') return { page: 'agent-keys' };
   if (first === 'plans' && id) return { page: 'plan', id: decodeURIComponent(id) };

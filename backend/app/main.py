@@ -17,6 +17,7 @@ from app.journal import (
     trades_api,
 )
 from app.ledger import api as ledger_api
+from app.performance import api as performance_api
 from app.plans import api as plans_api
 from app.plans import link_api, watchlist_api
 from app.research import api as research_api
@@ -99,6 +100,7 @@ def create_app(settings=None):
     app.include_router(keys_api.router)
     app.include_router(entries_api.router)
     app.include_router(research_api.router)
+    app.include_router(performance_api.router)
 
     @app.get("/api/health")
     def health(response: Response, up: bool = Depends(database_is_up)):

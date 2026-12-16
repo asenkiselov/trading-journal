@@ -149,6 +149,31 @@ def register(server, api):
 
     @tool(
         server,
+        "journal_get_statistics",
+        "GET",
+        "/api/statistics",
+        "Trading statistics",
+        read_only=True,
+    )
+    async def get_statistics(
+        from_date: Day | None = None,
+        to_date: Day | None = None,
+        setup_id: UUID | None = None,
+        direction: Literal["long", "short"] | None = None,
+    ) -> dict:
+        """The trader's statistics, as the Statistics screen shows them: counts, win rate,
+        winners and losers, expectancy, average R with how many trades it rests on, and the
+        account figures (which no filter changes). Closed trades are picked by exit date.
+        Check provisional before drawing conclusions."""
+        return await get(
+            "/api/statistics",
+            setupId=setup_id and str(setup_id),
+            direction=direction,
+            **{"from": from_date, "to": to_date},
+        )
+
+    @tool(
+        server,
         "journal_list_exit_reasons",
         "GET",
         "/api/exit-reasons",

@@ -4,6 +4,7 @@ import { useBreaks } from './breaks/useBreaks';
 
 const PAGES = [
   { page: 'trades', href: '#/trades', label: 'Trades' },
+  { page: 'statistics', href: '#/statistics', label: 'Statistics' },
   { page: 'market', href: '#/market', label: 'Market' },
   { page: 'watchlist', href: '#/watchlist', label: 'Watchlist' },
   { page: 'plans', href: '#/plans', label: 'Plans' },

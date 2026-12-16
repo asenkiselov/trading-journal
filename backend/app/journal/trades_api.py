@@ -21,6 +21,7 @@ from app.journal.models import (
 )
 from app.journal.rebuild import rebuild
 from app.models import now
+from app.performance import stats
 from app.rules.breaks import refresh
 
 router = APIRouter(prefix="/api")
@@ -75,7 +76,7 @@ def list_trades(
     return {
         "items": [item for _, item in items],
         "notScored": [journal.fill_view(f.id) for f in journal.not_scored],
-        "totals": views.totals(closed),
+        "totals": stats.list_totals(closed),
     }
 
 
