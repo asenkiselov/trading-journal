@@ -87,7 +87,8 @@ test('an agent uploads research on a trade; it is shown safely, with versions (s
   await expect(version.getByRole('table')).toBeVisible();
   const picture = version.getByRole('img', { name: 'pixel.png' });
   await expect(picture).toBeVisible();
-  expect(await picture.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1);
+  // pictures load lazily, so wait until this one has
+  await expect.poll(() => picture.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1);
   await expect(version.locator('script, [onerror]')).toHaveCount(0);
   await expect(version.locator('a[href^="javascript"]')).toHaveCount(0);
   await accessible(page, 'research on a trade');

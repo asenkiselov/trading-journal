@@ -22,6 +22,8 @@ from app.journal import store
 from app.journal.models import TradeRow
 from app.journal.schemas import Input, no_nul
 from app.plans.models import Plan
+from app.research import blocks as parts
+from app.research.blocks import Blocks
 from app.research.models import Analysis, AnalysisFile, AnalysisVersion
 from app.rules.api import Ticker
 from app.rules.bans import ticker_key
@@ -30,7 +32,6 @@ from app.storage import LocalStorage
 MAX_REQUEST = 60 * 1024 * 1024
 MAX_FILE = 20 * 1024 * 1024
 MAX_FILES = 10
-MAX_BLOCKS = 200 * 1024
 SUFFIXES = {
     "image/png": ".png",
     "image/jpeg": ".jpg",
@@ -76,8 +77,8 @@ class AnalysisIn(Input):
     trade_id: UUID | None = None
     files: list[FileIn] = Field(default_factory=list, max_length=MAX_FILES)
     share_with_everyone: bool = False
-    # the drawn parts of a market update; checked in 8bc, kept as sent until then
-    blocks: dict | None = None
+    # the drawn parts of a market update (D8bc-1)
+    blocks: Blocks | None = None
 
 
 def _wrong(field, kind_of):
@@ -104,8 +105,8 @@ def _check_shape(sent):
             raise _wrong("type", "missing" if sent.type is None else "only_for_market")
         if sent.key and sent.key.startswith("market:"):
             raise _wrong("key", "kept_for_market")
-    if sent.blocks is not None and len(json.dumps(sent.blocks)) > MAX_BLOCKS:
-        raise _wrong("blocks", "too_large")
+        if sent.blocks is not None:
+            raise _wrong("blocks", "only_for_market")
     return sent
 
 
@@ -266,7 +267,7 @@ def save(db, storage: LocalStorage, owner_id, author, sent):
         verdict=sent.verdict or None,
         title=sent.title,
         markdown=sent.markdown,
-        blocks=sent.blocks,
+        blocks=parts.stored(sent.blocks) if sent.blocks else None,
         author=author,
         content_hash=digest,
         share_proposed=sent.share_with_everyone,

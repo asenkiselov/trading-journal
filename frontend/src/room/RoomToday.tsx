@@ -31,7 +31,7 @@ export function RoomToday() {
         {error}
       </p>
     );
-  if (!data || data.accounts.length === 0) return null;
+  if (!data?.accounts?.length) return null;
   const several = data.accounts.length > 1;
   return (
     <section data-testid="room-today" aria-labelledby="room-heading" className="mb-4 space-y-3">

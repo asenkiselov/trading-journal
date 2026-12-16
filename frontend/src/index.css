@@ -18,6 +18,13 @@
   --gain: #166534;
   --loss: #b91c1c;
   --open: #92400e;
+  /* market tab: soft fills under the gain and loss text, a warning, long and short marks */
+  --gain-soft: #dcfce7;
+  --loss-soft: #fee2e2;
+  --warn: #92400e;
+  --warn-soft: #fef3c7;
+  --long: #1d4ed8;
+  --short: #c2410c;
 }
 .dark {
   color-scheme: dark;
@@ -34,6 +41,12 @@
   --gain: #4ade80;
   --loss: #fca5a5;
   --open: #fbbf24;
+  --gain-soft: #12301d;
+  --loss-soft: #3a1518;
+  --warn: #fbbf24;
+  --warn-soft: #33270a;
+  --long: #93c5fd;
+  --short: #fdba74;
 }
 @theme inline {
   --color-background: var(--background);
@@ -49,6 +62,12 @@
   --color-gain: var(--gain);
   --color-loss: var(--loss);
   --color-open: var(--open);
+  --color-gain-soft: var(--gain-soft);
+  --color-loss-soft: var(--loss-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-long: var(--long);
+  --color-short: var(--short);
 }
 @layer base {
   *,

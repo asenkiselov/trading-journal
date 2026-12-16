@@ -7,7 +7,7 @@ import type { AnalysisFile, AnalysisDetail, AnalysisVersion } from './types';
 
 const fileHref = (file: AnalysisFile) => `/api/analysis-files/${encodeURIComponent(file.id)}`;
 
-function Files({ files }: { files: AnalysisFile[] }) {
+export function Files({ files }: { files: AnalysisFile[] }) {
   if (!files.length) return null;
   return (
     <ul className="space-y-2" aria-label="Files">

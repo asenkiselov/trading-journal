@@ -23,7 +23,9 @@ const item = (over: Partial<AnalysisItem> = {}): AnalysisItem => ({
   versions: 2,
   author: 'agent:desk',
   newTicker: true,
+  mine: true,
   shared: false,
+  sharedBy: null,
   latest: {
     number: 2,
     date: '2024-01-02',
