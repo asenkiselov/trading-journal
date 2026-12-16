@@ -17,6 +17,7 @@ import { AgentEntriesPage } from './agents/AgentEntriesPage';
 import { AgentKeysPage } from './agents/AgentKeysPage';
 import { SignIn } from './SignIn';
 import { SyncStatus } from './sync/SyncStatus';
+import { MarketPage } from './research/MarketPage';
 import { TradeDetail } from './trades/TradeDetail';
 import { TradeList } from './trades/TradeList';
 import { Button } from '@/components/ui/button';
@@ -42,6 +43,7 @@ function Journal() {
         {route.page === 'account' && <AccountPage />}
         {route.page === 'limits' && <LimitsPage />}
         {route.page === 'breaks' && <BreaksPage />}
+        {route.page === 'market' && <MarketPage />}
         {route.page === 'watchlist' && <WatchlistPage />}
         {route.page === 'plans' && <PlansPage />}
         {route.page === 'plan' && <PlanDetailPage key={route.id} id={route.id} />}

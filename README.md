@@ -211,13 +211,35 @@ the plan and each watchlist entry (spec 7, API-P0-006 to 008, 013, 014).
   be at most 60 MB. Anything wrong and nothing is saved, no file either.
 - **Shown safely**: the text is shown as Markdown with tables, but HTML in it is skipped, pictures it
   links to are not loaded, and only `https:` links open, in a new tab.
-- **Private**: research and market updates are yours only. A visual Market tab, and sharing a market
-  update with every user once you press Share, come next.
+- **Private**: research is yours only. A market update is too, until you press **Share with everyone**
+  on the Market tab (an agent can only propose it, with `"shareWithEveryone": true`). Other users then
+  see it read-only, labelled with your name, never its key, your agents' names, your positions or any
+  other research. **Stop sharing** hides it from them at once; new versions of a shared update stay
+  shared.
+
+### The Market tab
+Daily and weekly updates, the newest open. Besides its text, an update can carry `blocks`, drawn as
+pictures; each part is optional, and anything not listed is refused. Numbers are sent as text.
+
+| Part | Holds | Drawn as |
+|---|---|---|
+| `gate` | `status` RED, YELLOW or GREEN; `weeks`, `toYellow`, `toGreen` | a coloured banner |
+| `indexes` | up to 6 of `symbol`, `close`, `average50`, `slope` rising, flat or falling | cards with the distance from the average, worked out by the app |
+| `state` | `distribution` NONE to SEVERE, `distributionDays`, `rallyDay`, `followThrough`, `exposure` | chips |
+| `days` | up to 7 of `date`, `note`, `moves` (`symbol`, `change` in %) | a day-by-day table |
+| `sectors` | up to 20 of `name`, `change` in %, `mark` long, short or none | bars, long in blue and short in orange |
+| `events` | up to 20 of `date`, `what`, `importance` high, medium or low | a list of what is coming |
+
+Under them, **Your open positions** comes from your own journal, never from the update, and is never
+shared.
 
 ```
 curl -H "Authorization: Bearer tj_made-up-key" -H "Content-Type: application/json" \
   -d '{"subject": "market", "period": "weekly", "date": "2024-01-05",
-       "title": "Made-up week", "markdown": "## What happened\n\nMade-up text."}' \
+       "title": "Made-up week", "markdown": "## What happened\n\nMade-up text.",
+       "blocks": {"gate": {"status": "RED", "weeks": 2},
+                  "indexes": [{"symbol": "IDX", "close": "99", "average50": "100",
+                               "slope": "falling"}]}}' \
   http://127.0.0.1:8000/api/analyses
 ```
 
@@ -328,6 +350,7 @@ quantities are sent and returned as text.
 | `POST /api/analyses` | Upload research or a market update (agents too); the same key adds a version |
 | `GET /api/analyses?symbol=&planId=&tradeId=&subject=&period=&type=` | Research and market updates, newest date first |
 | `GET /api/analyses/{id}`, `GET /api/analysis-files/{id}` | One analysis with every version; one of its files |
+| `POST /api/analyses/{id}/share`, `.../unshare` | You only: show a market update to every user, or stop |
 | `GET /api/breaks?status=&tradeId=` | Broken rules, how many wait for a reason, and what could not be checked |
 | `PUT /api/breaks/{id}/reason` | Write or reword the reason |
 | `POST /api/sync`, `GET /api/sync/status` | Ask for a sync; see the last one and its warnings |

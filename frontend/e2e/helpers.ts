@@ -5,11 +5,15 @@ import { expect, type Page } from '@playwright/test';
 export const username = process.env.E2E_USERNAME;
 export const password = process.env.E2E_PASSWORD;
 
-export async function signIn(page: Page, path: string) {
-  expect(username && password, 'set E2E_USERNAME and E2E_PASSWORD').toBeTruthy();
+// a second made-up account, for what one user shares with another
+export const otherUsername = process.env.E2E_OTHER_USERNAME;
+export const otherPassword = process.env.E2E_OTHER_PASSWORD;
+
+export async function signIn(page: Page, path: string, as = { username, password }) {
+  expect(as.username && as.password, 'set E2E_USERNAME and E2E_PASSWORD').toBeTruthy();
   await page.goto(path);
-  await page.getByTestId('signin-username').fill(username!);
-  await page.getByTestId('signin-password').fill(password!);
+  await page.getByTestId('signin-username').fill(as.username!);
+  await page.getByTestId('signin-password').fill(as.password!);
   await page.getByTestId('signin-password').press('Enter');
 }
 
