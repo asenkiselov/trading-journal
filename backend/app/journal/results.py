@@ -174,10 +174,12 @@ def evaluate(trade, stops, *, has_setup=False, no_plan=False, conflict=False, bo
         part.net_cents = rounded
         if scored:
             part.r = part.net / part.risk
+    net_cents = cents([net])[0]
     if trade.is_open:
         result, hold_days = "open", None
     else:
-        result = "win" if net > 0 else "loss" if net < 0 else "be"
+        # decided on the net as shown, so a trade that shows 0.00 is break-even (D9a-3)
+        result = "win" if net_cents > 0 else "loss" if net_cents < 0 else "be"
         hold_days = (trade_date(trade.closed_at) - trade_date(trade.opened_at)).days
     return TradeResult(
         quantity=quantity,
@@ -188,7 +190,7 @@ def evaluate(trade, stops, *, has_setup=False, no_plan=False, conflict=False, bo
         gross=gross,
         fees=fees,
         net=net,
-        net_cents=cents([net])[0],
+        net_cents=net_cents,
         risk=risk,
         r=net / risk if scored else None,
         pnl_percent=gross / value,

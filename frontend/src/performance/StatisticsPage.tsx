@@ -1,0 +1,305 @@
+/** Every trade figure with the trades it rests on, and the account figures (spec 6, PERF-P0-001 to
+ * 004, 007, 009). Nothing here does arithmetic: the server works every figure out. */
+import { type ReactNode, useState } from 'react';
+import { Amount } from '@/Amount';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
+import { percent } from '@/format';
+import { money } from '@/money';
+import type { Setup } from '@/types';
+import { useLoad } from '@/useLoad';
+import type { AccountFigures, RGroup, Statistics } from './types';
+
+const NA = 'n/a';
+type Filter = { from: string; to: string; setupId: string; direction: string };
+const NO_FILTER: Filter = { from: '', to: '', setupId: '', direction: '' };
+
+function address(filter: Filter) {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(filter)) if (value) params.set(name, value);
+  const text = params.toString();
+  return `/api/statistics${text ? `?${text}` : ''}`;
+}
+
+const plural = (count: number, one: string, many = `${one}s`) =>
+  `${count} ${count === 1 ? one : many}`;
+const ratio = (value: string | null) => (value === null ? NA : `${value} : 1`);
+const days = (value: string | null) => (value === null ? NA : plural(Number(value), 'day'));
+const cash = (value: string | null) => (value === null ? NA : <Amount value={value} />);
+const sample = (group: RGroup) => `${group.counted} of ${plural(group.of, 'trade')}`;
+
+function Figure({ label, value, note }: { label: string; value: ReactNode; note?: string }) {
+  return (
+    <Card data-testid="statistics-figure" className="p-4">
+      <dt className="text-muted-foreground text-sm">{label}</dt>
+      <dd className="text-xl font-semibold">{value}</dd>
+      {note && <dd className="text-muted-foreground text-xs">{note}</dd>}
+    </Card>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="space-y-2">
+      <h3 className="font-semibold">{title}</h3>
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</dl>
+    </section>
+  );
+}
+
+function Account({ account }: { account: AccountFigures }) {
+  const rows: [string, ReactNode][] = [
+    [
+      'Initial capital',
+      account.initialCapital
+        ? `${money(account.initialCapital.amount)} on ${account.initialCapital.date}`
+        : NA,
+    ],
+    ['First trade', account.firstTradeDate ?? NA],
+    ['Last trade', account.lastTradeDate ?? NA],
+    ['Deposits', money(account.deposits)],
+    // shown as an amount taken out, so without the minus the server keeps
+    ['Withdrawals', money(account.withdrawals.replace(/^-/, ''))],
+    ['Net put in', money(account.netPutIn)],
+    ['Trading P&L', cash(account.result)],
+    ['Balance', account.value === null ? NA : money(account.value)],
+    ['Return', account.return === null ? NA : percent(account.return)],
+  ];
+  return (
+    <Card data-testid="statistics-account" className="space-y-2 p-4">
+      <h3 className="font-semibold">
+        {account.broker} {account.account}
+      </h3>
+      <p className="text-muted-foreground text-xs">
+        Filters do not apply to account figures. As of {account.asOf}
+        {account.approximate ? '; approximate.' : '.'}
+      </p>
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-2">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
+
+function Filters({
+  filter,
+  setups,
+  set,
+}: {
+  filter: Filter;
+  setups: Setup[];
+  set: (f: Filter) => void;
+}) {
+  const change = (name: keyof Filter) => (value: string) => set({ ...filter, [name]: value });
+  return (
+    <form
+      className="grid grid-cols-2 gap-3 md:grid-cols-5"
+      aria-label="Filters"
+      onSubmit={(event) => event.preventDefault()}
+    >
+      {(['from', 'to'] as const).map((name) => (
+        <div key={name}>
+          <Label htmlFor={`statistics-${name}`}>
+            {name === 'from' ? 'Closed from' : 'Closed to'}
+          </Label>
+          <Input
+            id={`statistics-${name}`}
+            type="date"
+            data-testid={`statistics-filter-${name}`}
+            value={filter[name]}
+            onChange={(event) => {
+              // a year being typed passes through 0002 and 0020; wait for a whole date
+              const next = event.target.value;
+              if (next === '' || /^(19|20)\d\d-/.test(next)) change(name)(next);
+            }}
+          />
+        </div>
+      ))}
+      <div>
+        <Label htmlFor="statistics-setup">Setup</Label>
+        <Select
+          id="statistics-setup"
+          data-testid="statistics-filter-setup"
+          value={filter.setupId}
+          onChange={(event) => change('setupId')(event.target.value)}
+        >
+          <option value="">All setups</option>
+          {setups.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div>
+        <Label htmlFor="statistics-direction">Direction</Label>
+        <Select
+          id="statistics-direction"
+          data-testid="statistics-filter-direction"
+          value={filter.direction}
+          onChange={(event) => change('direction')(event.target.value)}
+        >
+          <option value="">Long and short</option>
+          <option value="long">Long</option>
+          <option value="short">Short</option>
+        </Select>
+      </div>
+      <div className="flex items-end">
+        <Button type="button" data-testid="statistics-filter-clear" onClick={() => set(NO_FILTER)}>
+          Clear filters
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function StatisticsPage() {
+  // what is typed, and the last filter that makes sense, which is what is loaded
+  const [draft, setDraft] = useState<Filter>(NO_FILTER);
+  const [filter, setFilter] = useState<Filter>(NO_FILTER);
+  const backwards = Boolean(draft.from && draft.to && draft.to < draft.from);
+  const change = (next: Filter) => {
+    setDraft(next);
+    if (!(next.from && next.to && next.to < next.from)) setFilter(next);
+    // a backwards range holds only the dates back; setup and direction still apply
+    else setFilter((loaded) => ({ ...loaded, setupId: next.setupId, direction: next.direction }));
+  };
+  const { data, error } = useLoad<Statistics>(address(filter));
+  const setups = useLoad<{ items: Setup[] }>('/api/setups').data?.items ?? [];
+  const t = data?.trades;
+  const c = t?.counts;
+  const left = t?.r.leftOut;
+  const out = left
+    ? [
+        left.needsReview &&
+          `${left.needsReview} ${left.needsReview === 1 ? 'needs' : 'need'} review`,
+        left.estimatedStop && `${left.estimatedStop} with an estimated stop`,
+      ].filter(Boolean)
+    : [];
+
+  return (
+    <section aria-labelledby="statistics-heading" className="space-y-4">
+      <h2 id="statistics-heading" className="text-lg font-semibold">
+        Statistics
+      </h2>
+      <Filters filter={draft} setups={setups} set={change} />
+      {backwards && (
+        <p data-testid="statistics-filter-problem" role="alert" className="text-loss text-sm">
+          "Closed to" is before "Closed from"; the figures below are for the last range that made
+          sense.
+        </p>
+      )}
+      {error && (
+        <p data-testid="statistics-error" role="alert" className="text-loss">
+          {error}
+        </p>
+      )}
+      {data?.provisional.provisional && (
+        <div
+          data-testid="statistics-provisional"
+          role="status"
+          className="border-warn bg-warn-soft rounded-md border p-3 text-sm"
+        >
+          <p className="font-semibold">Provisional: these figures may still change.</p>
+          <ul className="list-disc pl-5">
+            {data.provisional.reasons.map((reason, index) => (
+              <li key={index}>{reason}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {t && c && (
+        <>
+          {c.closed === 0 && (
+            <p data-testid="statistics-empty" className="text-muted-foreground">
+              No closed trades for these filters.
+            </p>
+          )}
+          <Group title="Trades">
+            <Figure label="Closed trades" value={c.closed} />
+            <Figure label="Open trades" value={c.open} note="Open now; dates do not apply." />
+            <Figure
+              label="Wins and losses"
+              value={`${c.wins} / ${c.losses}`}
+              note={`${plural(c.breakEven, 'break-even trade')}`}
+            />
+            <Figure
+              label="Net P&L"
+              value={<Amount value={t.net} />}
+              note={`From ${plural(c.closed, 'closed trade')}.`}
+            />
+          </Group>
+          <Group title="Results">
+            <Figure
+              label="Win rate"
+              value={t.winRate === null ? NA : percent(t.winRate)}
+              note={`${plural(c.wins, 'win')}, ${plural(c.losses, 'loss', 'losses')}; break-even left out.`}
+            />
+            <Figure
+              label="Average winner"
+              value={cash(t.averageWinner)}
+              note={plural(c.wins, 'trade')}
+            />
+            <Figure
+              label="Average loser"
+              value={cash(t.averageLoser)}
+              note={plural(c.losses, 'trade')}
+            />
+            <Figure label="Win/loss ratio" value={ratio(t.winLossRatio)} />
+            <Figure label="Biggest winner" value={cash(t.biggestWinner)} />
+            <Figure label="Biggest loser" value={cash(t.biggestLoser)} />
+            <Figure
+              label="Expectancy"
+              value={cash(t.expectancy)}
+              note="Net P&L per closed trade."
+            />
+            <Figure
+              label="Profitability"
+              value={t.profitability ?? NA}
+              note="Win rate × win/loss ratio; above 1 is profitable."
+            />
+            <Figure label="Days held, winners" value={days(t.holdDaysWinners)} />
+            <Figure label="Days held, losers" value={days(t.holdDaysLosers)} />
+          </Group>
+          <Group title="R multiples">
+            <Figure label="Average R" value={t.r.all.average ?? NA} note={sample(t.r.all)} />
+            <Figure
+              label="Average R, winners"
+              value={t.r.winners.average ?? NA}
+              note={sample(t.r.winners)}
+            />
+            <Figure
+              label="Average R, losers"
+              value={t.r.losers.average ?? NA}
+              note={sample(t.r.losers)}
+            />
+          </Group>
+          {out.length > 0 && (
+            <p className="text-muted-foreground text-xs">
+              Left out of R: {out.join('; ')}. Only reviewed trades with a known stop count.
+            </p>
+          )}
+        </>
+      )}
+      {data && (
+        <section aria-label="Accounts" className="space-y-2">
+          <h3 className="font-semibold">Accounts</h3>
+          {data.accounts.length === 0 && (
+            <p className="text-muted-foreground text-sm">No account figures yet.</p>
+          )}
+          {data.accounts.map((account) => (
+            <Account key={`${account.broker} ${account.account}`} account={account} />
+          ))}
+        </section>
+      )}
+    </section>
+  );
+}
