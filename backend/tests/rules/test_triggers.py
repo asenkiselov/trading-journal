@@ -41,6 +41,7 @@ CHECKED = {
 }
 # a reason changes no result; what the others change is not read by any check
 NOT_READ = {
+    ("POST", "/api/analyses"),  # research is read by people and agents, not by the rules
     ("PUT", "/api/breaks/{break_id}/reason"),
     ("POST", "/api/sessions"),
     ("DELETE", "/api/sessions/current"),

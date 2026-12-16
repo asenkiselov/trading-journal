@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { wallClock } from '@/easternTime';
 import { useSubmit } from '@/trades/useSubmit';
+import { ResearchPanel } from '@/research/ResearchPanel';
 import { useLoad } from '@/useLoad';
 import { WATCH_STATUSES, type WatchChange, type WatchEntry, type WatchValues } from './types';
 import { WatchModal } from './WatchModal';
@@ -49,6 +50,7 @@ export function WatchlistPage() {
   const { send, sending, error, setError } = useSubmit();
   const [adding, setAdding] = useState(false);
   const [shown, setShown] = useState<string | null>(null);
+  const toggle = (what: string) => setShown(shown === what ? null : what);
 
   const add = (values: WatchValues) =>
     void send(async () => {
@@ -107,7 +109,7 @@ export function WatchlistPage() {
               <th scope="col">Date</th>
               <th scope="col">Note</th>
               <th scope="col">
-                <span className="sr-only">History</span>
+                <span className="sr-only">History and research</span>
               </th>
             </tr>
           </thead>
@@ -137,20 +139,37 @@ export function WatchlistPage() {
                   <td>{row.entryDate}</td>
                   <td className="break-words">{row.note}</td>
                   <td>
-                    <Button
-                      data-testid="watchlist-history"
-                      aria-expanded={shown === row.id}
-                      onClick={() => setShown(shown === row.id ? null : row.id)}
-                    >
-                      History
-                      <span className="sr-only"> of {row.symbol}</span>
-                    </Button>
+                    <div className="flex gap-1">
+                      <Button
+                        data-testid="watchlist-history"
+                        aria-expanded={shown === `history:${row.id}`}
+                        onClick={() => toggle(`history:${row.id}`)}
+                      >
+                        History
+                        <span className="sr-only"> of {row.symbol}</span>
+                      </Button>
+                      <Button
+                        data-testid="watchlist-research"
+                        aria-expanded={shown === `research:${row.id}`}
+                        onClick={() => toggle(`research:${row.id}`)}
+                      >
+                        Research
+                        <span className="sr-only"> on {row.symbol}</span>
+                      </Button>
+                    </div>
                   </td>
                 </tr>
-                {shown === row.id && (
+                {shown === `history:${row.id}` && (
                   <tr>
                     <td colSpan={8}>
                       <History id={row.id} />
+                    </td>
+                  </tr>
+                )}
+                {shown === `research:${row.id}` && (
+                  <tr>
+                    <td colSpan={8}>
+                      <ResearchPanel symbol={row.symbol} />
                     </td>
                   </tr>
                 )}

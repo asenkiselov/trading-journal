@@ -8,6 +8,7 @@ import { money } from '@/money';
 import { tradeHref } from '@/routes';
 import { useSubmit } from '@/trades/useSubmit';
 import type { Setup } from '@/types';
+import { ResearchPanel } from '@/research/ResearchPanel';
 import { useLoad } from '@/useLoad';
 import { PlanModal } from './PlanModal';
 import { Preview } from './Preview';
@@ -145,6 +146,7 @@ export function PlanDetailPage({ id }: { id: string }) {
           </li>
         ))}
       </ul>
+      <ResearchPanel symbol={data.symbol} planId={data.id} />
       {editing && (
         <PlanModal
           open

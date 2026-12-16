@@ -179,7 +179,7 @@ or rules (spec 7).
   in the address or from a web page is refused, and a key in an address ends up in the server's log,
   so revoke one sent that way.
 - **What an agent may do**: read trades, positions, plans, the watchlist, limits, bans, breaks,
-  the account and sync status; add plans and watchlist entries, and change its own while no one else
+  research, the account and sync status; upload research and market updates; add plans and watchlist entries, and change its own while no one else
   has and you have not accepted them (you accept the version you see);
   ask for a sync; and offer a value for a blank setup, first original stop, exit reason, mistake tags,
   lesson, notes or sector.
@@ -193,6 +193,32 @@ curl -H "Authorization: Bearer tj_made-up-key" http://127.0.0.1:8000/api/rules/r
 curl -H "Authorization: Bearer tj_made-up-key" -H "Content-Type: application/json" \
   -d '{"field": "stop", "value": {"price": "12.5"}}' \
   http://127.0.0.1:8000/api/trades/<trade id>/agent-entries
+```
+
+## Research and market updates
+Agents (or you) upload research on a ticker, a plan or a trade, and daily or weekly market updates,
+instead of leaving them as Markdown files. Research shows under **Research on <ticker>** on the trade,
+the plan and each watchlist entry (spec 7, API-P0-006 to 008, 013, 014).
+
+- **One request**: JSON with `symbol`, `type` (setup, news, sentiment, review, other), `date`,
+  `title`, `markdown`, and optionally `verdict`, `key`, `planId`, `tradeId` and `files`. A market
+  update sends `"subject": "market"` and `"period": "daily"` or `"weekly"` instead of a ticker.
+- **Versions**: an upload with a `key` used before adds the next version; earlier ones never change.
+  A market update's key is `market:<period>:<date>` by itself. Sending exactly the same upload again
+  saves nothing and answers with the version already kept.
+- **Files**: up to 10, each at most 20 MB, as `{"name": ..., "data": <base64>}`; PNG, JPEG, WebP and
+  PDF only, judged by their content. Pictures show in the app; PDFs are only downloaded. A request can
+  be at most 60 MB. Anything wrong and nothing is saved, no file either.
+- **Shown safely**: the text is shown as Markdown with tables, but HTML in it is skipped, pictures it
+  links to are not loaded, and only `https:` links open, in a new tab.
+- **Private**: research and market updates are yours only. A visual Market tab, and sharing a market
+  update with every user once you press Share, come next.
+
+```
+curl -H "Authorization: Bearer tj_made-up-key" -H "Content-Type: application/json" \
+  -d '{"subject": "market", "period": "weekly", "date": "2024-01-05",
+       "title": "Made-up week", "markdown": "## What happened\n\nMade-up text."}' \
+  http://127.0.0.1:8000/api/analyses
 ```
 
 ## Importing your old trade log
@@ -299,6 +325,9 @@ quantities are sent and returned as text.
 | `POST /api/trades/{id}/agent-entries`, `POST /api/rules/sectors/agent-entries` | Agents only: offer a value for a blank field or sector |
 | `GET /api/agent-entries?state=&tradeId=` | Offered values waiting for you, or decided |
 | `POST /api/agent-entries/{id}/confirm`, `.../replace`, `.../reject` | Decide on an offered value |
+| `POST /api/analyses` | Upload research or a market update (agents too); the same key adds a version |
+| `GET /api/analyses?symbol=&planId=&tradeId=&subject=&period=&type=` | Research and market updates, newest date first |
+| `GET /api/analyses/{id}`, `GET /api/analysis-files/{id}` | One analysis with every version; one of its files |
 | `GET /api/breaks?status=&tradeId=` | Broken rules, how many wait for a reason, and what could not be checked |
 | `PUT /api/breaks/{id}/reason` | Write or reword the reason |
 | `POST /api/sync`, `GET /api/sync/status` | Ask for a sync; see the last one and its warnings |

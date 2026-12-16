@@ -16,7 +16,7 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import select, text
+from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session
 
 from app.backup import dump, manifest
@@ -25,16 +25,17 @@ from app.backup.errors import BackupError
 from app.journal import store
 from app.journal.models import Attachment
 from app.models import User
+from app.research.models import AnalysisFile
 from app.sync.models import RawReport
 
-FOLDERS = ("attachments", "reports")
+FOLDERS = ("attachments", "reports", "research")
 DUMP, MANIFEST = "db.dump", "manifest.json"
 STAGING = ".backup-"
-SAFE_NAME = re.compile(r"(attachments|reports)(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+")
+SAFE_NAME = re.compile(r"(attachments|reports|research)(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+")
 
 
 def safe(name):
-    """Only the journal's own two folders, with plain names all the way down."""
+    """Only the journal's own folders, with plain names all the way down."""
     return bool(SAFE_NAME.fullmatch(name))
 
 
@@ -89,6 +90,10 @@ def _create(engine, settings, passphrase, target, staging):
         }
         referenced = dict(db.execute(select(Attachment.name, Attachment.content_hash)).all())
         referenced |= dict(db.execute(select(RawReport.path, RawReport.sha256)).all())
+        # a backup before the upgrade runs this code on tables made before research existed
+        if inspect(db.connection()).has_table(AnalysisFile.__tablename__):
+            found = select(AnalysisFile.stored_name, AnalysisFile.content_hash)
+            referenced |= dict(db.execute(found).all())
         database = dump.dump(settings, snapshot)
     made = False
     try:

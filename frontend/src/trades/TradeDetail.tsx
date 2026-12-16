@@ -4,6 +4,7 @@ import { easternTime } from '@/easternTime';
 import { TradeChecks } from '@/breaks/TradeChecks';
 import { TradeAgentEntries } from '@/agents/TradeAgentEntries';
 import { TradePlan } from '@/plans/TradePlan';
+import { ResearchPanel } from '@/research/ResearchPanel';
 import { Amount } from '@/Amount';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -142,6 +143,7 @@ export function TradeDetail({ id }: { id: string }) {
       <TrancheTable trade={data} stale={stale} reload={reload} />
       <TradeAgentEntries tradeId={data.id} onChanged={() => void reload()} />
       <TradePlan tradeId={data.id} onChanged={() => void reload()} />
+      <ResearchPanel symbol={data.symbol} tradeId={data.id} />
       <TradeChecks tradeId={data.id} />
       <ReviewPanel trade={data} stale={stale} onSaved={set} />
       <Screenshots trade={data} stale={stale} reload={reload} />
