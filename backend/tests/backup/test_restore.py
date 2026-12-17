@@ -155,8 +155,8 @@ def test_a_journal_is_backed_up_before_its_upgrade(
     target = tmp_path / "before.tjbk"
     assert archive.create(engine, settings, PASSPHRASE, target)["version"] == "0009"
     restore.restore(fresh, target, PASSPHRASE)
-    # the tables of 0010, 0011, 0012 and 0013
-    assert tables(fresh) == tables(settings) + 3 + 6 + 2 + 4
+    # the tables of 0010, 0011, 0012, 0013 and 0014
+    assert tables(fresh) == tables(settings) + 3 + 6 + 2 + 4 + 1
     command.upgrade(alembic_config, "head")
     assert totals(fresh) == totals(settings)
 

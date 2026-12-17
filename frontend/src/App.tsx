@@ -18,6 +18,7 @@ import { AgentKeysPage } from './agents/AgentKeysPage';
 import { SignIn } from './SignIn';
 import { SyncStatus } from './sync/SyncStatus';
 import { StatisticsPage } from './performance/StatisticsPage';
+import { SwitchoverPage } from './switchover/SwitchoverPage';
 import { MarketPage } from './research/MarketPage';
 import { TradeDetail } from './trades/TradeDetail';
 import { TradeList } from './trades/TradeList';
@@ -41,6 +42,7 @@ function Journal() {
         {route.page === 'lists' && <Lists />}
         {route.page === 'sync' && <SyncStatus />}
         {route.page === 'import' && <ImportPage />}
+        {route.page === 'switchover' && <SwitchoverPage />}
         {route.page === 'account' && <AccountPage />}
         {route.page === 'limits' && <LimitsPage />}
         {route.page === 'breaks' && <BreaksPage />}

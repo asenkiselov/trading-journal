@@ -1,8 +1,19 @@
 """The parsed rows and what the user decided about them. The file itself is not kept."""
 
 import uuid
+from datetime import datetime
 
-from sqlalchemy import JSON, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    Identity,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models import Base
@@ -45,3 +56,25 @@ class ImportSetup(Base):
     text: Mapped[str] = mapped_column(String(200))
     setup_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("setups.id", ondelete="SET NULL"))
     no_plan: Mapped[bool] = mapped_column(default=False, server_default="false")
+
+
+class ImportAcceptance(Base):
+    """The user's statement that the import report's differences are understood (D10a-3).
+
+    Kept for ever, never changed: what the report said then, and which file it was about.
+    """
+
+    __tablename__ = "import_acceptances"
+
+    id: Mapped[uuid.UUID] = _id()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    accepted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("clock_timestamp()")
+    )
+    seq: Mapped[int] = mapped_column(BigInteger, Identity(), nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    workbook_net: Mapped[str] = mapped_column(String(40))
+    app_net: Mapped[str] = mapped_column(String(40))
+    counts: Mapped[dict] = mapped_column(JSON)
+    open_differences: Mapped[int]
+    note: Mapped[str] = mapped_column(String(500), default="", server_default="")

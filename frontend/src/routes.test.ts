@@ -13,6 +13,7 @@ test('addresses for the list, one trade and the setups', () => {
   expect(parseRoute('#/watchlist')).toEqual({ page: 'watchlist' });
   expect(parseRoute('#/market')).toEqual({ page: 'market' });
   expect(parseRoute('#/statistics')).toEqual({ page: 'statistics' });
+  expect(parseRoute('#/switchover')).toEqual({ page: 'switchover' });
   expect(parseRoute('#/plans')).toEqual({ page: 'plans' });
   expect(parseRoute(planHref('p 1'))).toEqual({ page: 'plan', id: 'p 1' });
 });

@@ -52,6 +52,9 @@ class SheetRow:
     net: Decimal | None = None
     exit_price: Decimal | None = None
     problem: str | None = None
+    # when the row's trade ended: the month the workbook counts it in (D10a-1)
+    final_date: date | None = None
+    final_unreadable: bool = False  # a final date is there but is not a date
 
 
 def _number(value, what, required=False):
@@ -95,7 +98,12 @@ def _read(number, values):
         row.commission = _number(values["Commission $"], "commission") or Decimal(0)
         row.borrow = _number(values["Borrow Fee $"], "borrow fee") or Decimal(0)
         row.estimated = row.stop is not None and bool(GUESSED.search(row.note))
-        row.open = values["Final Date"] in (None, "")
+        final = values["Final Date"]
+        row.open = final in (None, "")
+        if isinstance(final, date) and 1990 <= final.year <= 2100:
+            row.final_date = final.date() if isinstance(final, datetime) else final
+        elif not row.open:
+            row.final_unreadable = True
         leaving = values.get("Avg Exit")
         if isinstance(leaving, int | float):
             row.exit_price = _number(leaving, "exit price")

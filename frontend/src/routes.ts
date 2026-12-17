@@ -9,6 +9,7 @@ export type Route =
   | { page: 'lists' }
   | { page: 'sync' }
   | { page: 'import' }
+  | { page: 'switchover' }
   | { page: 'account' }
   | { page: 'limits' }
   | { page: 'breaks' }
@@ -38,6 +39,7 @@ export function parseRoute(hash: string): Route {
   if (first === 'lists' || first === 'setups') return { page: 'lists' };
   if (first === 'sync') return { page: 'sync' };
   if (first === 'import') return { page: 'import' };
+  if (first === 'switchover') return { page: 'switchover' };
   if (first === 'account') return { page: 'account' };
   if (first === 'limits') return { page: 'limits' };
   if (first === 'breaks') return { page: 'breaks' };

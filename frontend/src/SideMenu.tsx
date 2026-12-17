@@ -15,6 +15,7 @@ const PAGES = [
   { page: 'lists', href: '#/lists', label: 'Lists' },
   { page: 'sync', href: '#/sync', label: 'Sync' },
   { page: 'import', href: '#/import', label: 'Import' },
+  { page: 'switchover', href: '#/switchover', label: 'Switch-over' },
   { page: 'agent-keys', href: '#/agent-keys', label: 'Agent keys' },
 ] as const;
 

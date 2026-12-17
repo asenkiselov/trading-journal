@@ -61,6 +61,7 @@ NOT_READ = {
     ("POST", "/api/import/workbook"),
     ("PUT", "/api/import/setup-map"),
     ("PUT", "/api/import/rows/{row_id}"),
+    ("POST", "/api/import/accept"),  # records a statement; changes no trade
     ("POST", "/api/account/cash"),
     ("PUT", "/api/account/cash/{item_id}"),
     ("POST", "/api/account/cash/{item_id}/void"),

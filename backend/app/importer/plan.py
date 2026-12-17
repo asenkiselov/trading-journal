@@ -27,6 +27,7 @@ def stored(row):
     for name in MONEY:
         data[name] = None if data[name] is None else str(data[name])
     data["entry_date"] = data["entry_date"] and data["entry_date"].isoformat()
+    data["final_date"] = data["final_date"] and data["final_date"].isoformat()
     return data
 
 
@@ -35,6 +36,9 @@ def restored(data):
     for name in MONEY:
         values[name] = None if values.get(name) is None else Decimal(values[name])
     values["entry_date"] = values["entry_date"] and date.fromisoformat(values["entry_date"])
+    # rows stored before final dates were kept have none (D10a-1)
+    final = values.get("final_date")
+    values["final_date"] = final and date.fromisoformat(final)
     return SheetRow(**values)
 
 

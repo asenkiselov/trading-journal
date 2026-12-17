@@ -1,21 +1,25 @@
 """Upload the trade log, decide about its rows, apply, and read the report."""
 
+import hashlib
+import json
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import Field, StringConstraints
 
-from app.importer import keys, report, workbook
+from app.importer import check, keys, readiness, report, workbook
 from app.importer.apply import apply
-from app.importer.models import ImportRow, ImportSetup
+from app.importer.models import ImportAcceptance, ImportRow, ImportSetup
 from app.importer.plan import Plan, restored, stored
 from app.journal import store
 from app.journal.deps import Db, Owner, fetch
 from app.journal.models import Setup
 from app.journal.schemas import Input, Notes
 from app.journal.views import number
+from app.models import now
 from app.rules.breaks import refresh
+from app.sync.run import today
 
 router = APIRouter(prefix="/api/import")
 
@@ -29,6 +33,10 @@ class Mapping(Input):
 class Decision(Input):
     decision: Literal["link", "skip", "clear"]
     entries: Annotated[list[str], Field(max_length=50)] = []
+    note: Annotated[Notes, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+
+
+class Accept(Input):
     note: Annotated[Notes, StringConstraints(strip_whitespace=True, max_length=500)] = ""
 
 
@@ -132,7 +140,8 @@ def _view(plan, warnings=()):
 @router.get("")
 def read_import(db: Db, owner: Owner):
     store.lock(db, owner.id, shared=True)
-    return _view(Plan(db, owner.id))
+    plan = Plan(db, owner.id)
+    return _view(plan) | _acceptance(db, owner.id, plan)
 
 
 async def _body(request: Request) -> bytes:
@@ -230,5 +239,79 @@ def apply_import(body: Confirm, db: Db, owner: Owner):
     apply(db, owner.id, plan)
     refresh(db, owner.id)
     answer = _view(Plan(db, owner.id))
+    db.commit()
+    return answer
+
+
+def _checked(plan):
+    """The month-by-month check of the uploaded rows against the app's closed trades."""
+    *gathered, left = check.gather(plan, report.build(plan)["trades"])
+    return {"uploaded": True, **check.compare(*gathered), "leftOut": left}
+
+
+@router.get("/check")
+def read_check(db: Db, owner: Owner):
+    store.lock(db, owner.id, shared=True)
+    plan = Plan(db, owner.id)
+    checked = _checked(plan) if plan.records else {"uploaded": False}
+    answer = checked | _acceptance(db, owner.id, plan, checked if plan.records else None)
+    found = readiness.build(db, owner.id, now(), today(), checked, answer["acceptance"])
+    return answer | {"readiness": found}
+
+
+def _fingerprint(plan, checked):
+    """Which file and which figures: a corrected row, or a change in the app, is a new check."""
+    rows = [record.data for record in plan.records]
+    seen = {"rows": rows, "months": checked["months"], "overall": checked["overall"]}
+    seen["leftOut"] = checked["leftOut"]
+    text = json.dumps(seen, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _accepted(record, fingerprint):
+    return {
+        "id": str(record.id),
+        "acceptedAt": record.accepted_at.isoformat(),
+        "workbookNet": record.workbook_net,
+        "appNet": record.app_net,
+        "counts": record.counts,
+        "openDifferences": record.open_differences,
+        "note": record.note,
+        "current": record.fingerprint == fingerprint,
+    }
+
+
+def _acceptance(db, owner_id, plan, checked=None):
+    query = store.owned(ImportAcceptance, owner_id).order_by(ImportAcceptance.seq.desc())
+    latest = db.scalars(query.limit(1)).first()
+    if not latest:
+        return {"acceptance": None}
+    if not plan.records:
+        return {"acceptance": _accepted(latest, None)}
+    return {"acceptance": _accepted(latest, _fingerprint(plan, checked or _checked(plan)))}
+
+
+@router.post("/accept", status_code=201)
+def accept(body: Accept, db: Db, owner: Owner):
+    """Records that the differences are understood; allowed with some open (D10a-3)."""
+    store.lock(db, owner.id)
+    plan = Plan(db, owner.id)
+    if not plan.records:
+        raise HTTPException(409, "Upload the workbook first.")
+    checked = _checked(plan)
+    overall, fingerprint = checked["overall"], _fingerprint(plan, checked)
+    record = ImportAcceptance(
+        owner_id=owner.id,
+        fingerprint=fingerprint,
+        workbook_net=overall["workbook"]["net"],
+        app_net=overall["app"]["net"],
+        counts={"workbook": overall["workbook"], "app": overall["app"]},
+        open_differences=sum(len(overall[kind]) for kind in check.DIFFERENCES),
+        note=body.note,
+    )
+    db.add(record)
+    db.flush()
+    db.refresh(record)
+    answer = _accepted(record, fingerprint)
     db.commit()
     return answer
