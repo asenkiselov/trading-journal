@@ -358,6 +358,34 @@ A stop whose note says "placeholder" or "estimated" is stored as estimated, and 
 figure until you correct the stop. You can upload a newer version of the file again; your choices are
 kept. The file itself is not stored.
 
+## Switching over
+Before the app becomes the only record, open **Switch-over**.
+
+- **Month by month** puts the workbook's own figures beside the app's: closed trades, wins, losses
+  and net. The workbook side is its rows, by the month of `Final Date`, each rounded to the cent. The
+  app side is its closed trades, by exit month. Each month that differs lists what is behind it:
+  - trades whose net differs, or that close in another month, or that are open on one side;
+  - rows with no trade, and trades with no row.
+
+  When the app made one trade of several rows, the month lists it and still agrees. App trades from
+  months with no workbook row are counted aside, not compared.
+- **Accept** records that you understand the differences, with an optional note. You can accept
+  with differences open; they are recorded with it. Every acceptance is kept. A newer workbook, or a
+  change in the app's figures, shows that the acceptance was for earlier figures.
+- **Ready to retire the workbook?** checks:
+  - the acceptance;
+  - the months;
+  - a backup in the last 2 days, and a restore check (`scripts/backup.sh real test`, which the app
+    cannot see, so it always says "not yet");
+  - a sync in the last 2 days, with no warnings open;
+  - the rule check;
+  - an agent key used in the last 7 days.
+
+  It blocks nothing; retiring the workbook is your decision.
+
+Rows uploaded before the app kept final dates are left out until you upload the workbook again. The
+check is closed to agents.
+
 ## Backup and restore
 The real copy makes one encrypted file a day while `scripts/real.sh` runs, and keeps the newest 30.
 The end of a file's name says which journal it is of: a new or emptied journal never removes another's
@@ -459,6 +487,7 @@ quantities are sent and returned as text.
 | `GET /api/backup/status` | When the journal was last backed up |
 | `GET /api/import`, `POST /api/import/workbook`, `POST /api/import/apply` | Import the trade log: state and report, upload, apply |
 | `PUT /api/import/setup-map`, `PUT /api/import/rows/{id}` | What a setup name means; link or skip a row |
+| `GET /api/import/check`, `POST /api/import/accept` | The switch-over check (month by month, readiness, latest acceptance); accept it |
 
 A trade runs from the first fill until the position is flat. Fills of one order form the entry or one
 add, and exits close the oldest shares first. R is shown only for closed trades that have a setup (or

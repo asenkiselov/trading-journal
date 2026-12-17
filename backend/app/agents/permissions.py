@@ -11,6 +11,7 @@ CLOSED_READS = {
     "/api/connections/ibkr",
     "/api/backup/status",
     "/api/import",
+    "/api/import/check",
     "/api/agent-entries",
 }
 
