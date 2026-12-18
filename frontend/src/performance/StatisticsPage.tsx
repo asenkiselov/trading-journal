@@ -13,6 +13,7 @@ import type { Setup } from '@/types';
 import { useLoad } from '@/useLoad';
 import { BreakdownsView } from './BreakdownsView';
 import { EquityView } from './EquityChart';
+import { ExitQualityView } from './ExitQualityView';
 import { MistakesView } from './MistakesView';
 import { PeriodsView } from './PeriodsView';
 import { Provisional } from './Provisional';
@@ -310,6 +311,7 @@ const VIEWS = {
   equity: 'Equity',
   breakdowns: 'Breakdowns',
   mistakes: 'Mistakes',
+  exits: 'Exit quality',
 } as const;
 type View = keyof typeof VIEWS;
 
@@ -339,6 +341,7 @@ export function StatisticsPage() {
       {view === 'equity' && <EquityView />}
       {view === 'breakdowns' && <BreakdownsView />}
       {view === 'mistakes' && <MistakesView />}
+      {view === 'exits' && <ExitQualityView />}
     </section>
   );
 }

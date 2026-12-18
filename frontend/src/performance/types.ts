@@ -129,6 +129,15 @@ export interface EquityPoint {
   return: string;
   drawdown: string;
   approximate: boolean;
+  /** S&P 500 (SPY) price return from the first day; null before its first price (10c). */
+  spReturn: string | null;
+}
+
+export interface Benchmark {
+  symbol: string;
+  label: string;
+  /** trading days inside the curve without a price, carried from the day before */
+  missingDays: number;
 }
 
 export interface EquityAccount extends AccountName {
@@ -136,6 +145,7 @@ export interface EquityAccount extends AccountName {
   points: EquityPoint[];
   deepest: { drawdown: string; peak: string; low: string } | null;
   brokenOn: string | null;
+  benchmark: Benchmark;
 }
 
 /** GET /api/statistics/equity */
@@ -186,5 +196,46 @@ export interface Mistakes {
   byRule: GroupRow[];
   byTag: GroupRow[];
   plans: GroupRow[];
+  provisional: Provisional;
+}
+
+/** One exit-quality figure; moves are signed in the trade's favour (D10c-4). */
+export type ExitFigure =
+  | { state: 'ok'; price: string; move: string; percent: string; r: string | null }
+  | { state: 'no_data' }
+  | { state: 'not_yet' };
+
+export interface ExitTrade {
+  id: string;
+  symbol: string;
+  direction: 'long' | 'short';
+  entryDate: string;
+  exitDate: string;
+  afterDate: string;
+  countsForR: boolean;
+  best: ExitFigure;
+  worst: ExitFigure;
+  after: ExitFigure;
+  splitCheck: boolean;
+}
+
+export interface ExitAverage {
+  percent: string | null;
+  r: string | null;
+  trades: number;
+  withR: number;
+  noData: number;
+  notYet: number;
+}
+
+/** GET /api/statistics/exit-quality */
+export interface ExitQuality {
+  filter: SummaryFilter;
+  trades: ExitTrade[];
+  best: ExitAverage;
+  worst: ExitAverage;
+  after: ExitAverage;
+  /** by trade; they overlap, so they need not add up to trades */
+  counts: { trades: number; withData: number; noData: number; notYet: number };
   provisional: Provisional;
 }

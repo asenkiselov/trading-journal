@@ -197,6 +197,27 @@ direction) and count closed trades only (`GET /api/statistics/breakdowns`, `/mis
   against **not checked**. Breaks from before you saved any limits do not count. While the last rule
   check failed, or trades could not be checked for every rule, the figures are provisional.
 
+### Price bars, the S&P 500 line and exit quality
+The app does not fetch prices. An agent reads daily bars from the broker and sends them
+(`journal_list_bars_needed` says which ranges are missing, `journal_upload_bars` sends them; or
+`GET /api/bars/needed` and `POST /api/bars`). A bar is open, high, low, close and an optional
+volume for one US trading day. A day is taken only once its 16:00 New York session has closed, so
+on an early-close day the bar waits until 16:00. Sending a day again replaces it; the same values
+again change nothing. The app never makes up a missing day: it shows it as missing.
+
+- **S&P 500 line**: the Equity view puts each account's return beside the S&P 500, measured by the
+  SPY fund's price return (no dividends) from the curve's first day. A trading day without a SPY
+  price carries the day before and is counted under the chart.
+- **Exit quality** (`GET /api/statistics/exit-quality`, or `journal_get_exit_quality`; same filters
+  as the summary): for each closed trade, the best and worst price from the entry day to the exit
+  day, and the close on the 10th trading day after the exit. Each is shown as a price, a percent of
+  the average entry (of the average exit for the move after it), and in R for trades that count for
+  R. Every move is counted in the trade's favour: plus means the price went the trade's way. Daily
+  bars cannot tell before a fill from after it, so the entry and exit days count their whole range.
+  **No data** means a bar is missing; **not yet** means a session it needs has not closed. Bars are
+  as the broker gives them, usually adjusted for splits while fills are not: a close more than 40%
+  from the entry is marked **Check: split?**.
+
 ## Watchlist and plans
 The **Watchlist** holds tickers with a direction, a status (WATCH, NOT YET or NO), a pivot, an alert
 price, a note and a date. Every change is kept and can be seen under History.
@@ -502,6 +523,9 @@ quantities are sent and returned as text.
 | `GET /api/statistics/equity?broker=&account=` | Each account's daily value, money in and out, return, drawdown and deepest drawdown |
 | `GET /api/statistics/breakdowns?from=&to=&setupId=&direction=` | Closed trades by setup, sector, direction, weekday of entry and holding time |
 | `GET /api/statistics/mistakes?from=&to=&setupId=&direction=` | Broken against clean, per rule and mistake tag, planned against unplanned |
+| `GET /api/statistics/exit-quality?from=&to=&setupId=&direction=` | Closed trades' best and worst price while open and the move 10 trading days after the exit |
+| `GET /api/bars/needed` | Daily bar ranges still missing, by symbol (SPY for the S&P 500 line) |
+| `POST /api/bars` | Up to 2,000 daily bars; a day sent again replaces its values (agents too) |
 | `GET/POST /api/agent-keys`, `POST /api/agent-keys/{id}/revoke` | Agent keys: list, make (into the Keychain), revoke |
 | `POST /api/trades/{id}/agent-entries`, `POST /api/rules/sectors/agent-entries` | Agents only: offer a value for a blank field or sector |
 | `GET /api/agent-entries?state=&tradeId=` | Offered values waiting for you, or decided |
