@@ -45,6 +45,7 @@ def tables(settings):
 def test_the_drill(settings, fresh, backup):
     restore.restore(fresh, backup, PASSPHRASE)
     assert totals(fresh) == totals(settings)
+    assert totals(fresh)["tranches"][0]["key"] == "group:made-up"  # the grouping choice came back
     for folder in ("attachments", "reports"):
         ours = {p.relative_to(settings.data_dir): p.read_bytes() for p in files(settings, folder)}
         theirs = {p.relative_to(fresh.data_dir): p.read_bytes() for p in files(fresh, folder)}
@@ -155,8 +156,8 @@ def test_a_journal_is_backed_up_before_its_upgrade(
     target = tmp_path / "before.tjbk"
     assert archive.create(engine, settings, PASSPHRASE, target)["version"] == "0009"
     restore.restore(fresh, target, PASSPHRASE)
-    # the tables of 0010, 0011, 0012, 0013, 0014 and 0015
-    assert tables(fresh) == tables(settings) + 3 + 6 + 2 + 4 + 1 + 1
+    # the tables of 0010, 0011, 0012, 0013, 0014, 0015 and 0016
+    assert tables(fresh) == tables(settings) + 3 + 6 + 2 + 4 + 1 + 1 + 1
     command.upgrade(alembic_config, "head")
     assert totals(fresh) == totals(settings)
 

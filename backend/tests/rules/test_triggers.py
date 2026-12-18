@@ -33,6 +33,9 @@ CHECKED = {
     ("POST", "/api/plans"),
     ("PUT", "/api/plans/{plan_id}"),
     ("POST", "/api/plans/{plan_id}/cancel"),
+    ("POST", "/api/trades/{trade_id}/merge"),
+    ("POST", "/api/tranches/{tranche_id}/split"),
+    ("POST", "/api/trades/{trade_id}/grouping/reset"),
     ("POST", "/api/plans/{plan_id}/accept"),
     ("PUT", "/api/trades/{trade_id}/plan"),
     ("POST", "/api/trades/{trade_id}/plan/confirm-stop"),
@@ -306,4 +309,20 @@ def test_choosing_a_plan_or_none(api, current, db, ann):
     ok(api.put(path, json={"planId": None}))
     assert current() == {("AAA", "noPlan")}
     ok(api.put(path, json={"planId": plan}))
+    assert current() == set()
+
+
+def test_merging_and_undoing_entries(api, past_limits, current):
+    """TRD-P1-001: a merged entry's stop is measured from the merged average."""
+    past_limits(stopDistance="9")
+    add(api, "buy", 10, 50, day=4, orderRef="o1")
+    add(api, "buy", 10, 60, day=5, orderRef="o2")
+    trade = first_trade(api)
+    first, second = (t["id"] for t in trade["tranches"])
+    ok(api.post(f"/api/tranches/{first}/stops", json={"price": "46", "at": "2024-03-04T15:00:00Z"}))
+    assert current() == set()
+    # 46 against an average of 55 is more than 9% away
+    ok(api.post(f"/api/trades/{trade['id']}/merge", json={"trancheIds": [first, second]}))
+    assert current() == {("AAA", "stopDistance")}
+    ok(api.post(f"/api/trades/{trade['id']}/grouping/reset"))
     assert current() == set()

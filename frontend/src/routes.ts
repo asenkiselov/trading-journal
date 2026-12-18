@@ -5,7 +5,8 @@ export const FILTERS = ['status', 'symbol', 'from', 'to', 'direction', 'setupId'
 export type Filters = Partial<Record<(typeof FILTERS)[number], string>>;
 export type Route =
   | { page: 'trades'; filters: Filters }
-  | { page: 'trade'; id: string }
+  | { page: 'trade'; id: string; queue?: true }
+  | { page: 'review' }
   | { page: 'lists' }
   | { page: 'sync' }
   | { page: 'import' }
@@ -31,6 +32,8 @@ export function query(filters: Filters) {
 export const tradesHref = (filters: Filters = {}) => `#/trades${query(filters)}`;
 export const planHref = (id: string) => `#/plans/${encodeURIComponent(id)}`;
 export const tradeHref = (id: string) => `#/trades/${encodeURIComponent(id)}`;
+/** a trade opened from the needs-review queue (TRD-P1-003) */
+export const reviewHref = (id: string) => `${tradeHref(id)}?queue=review`;
 
 export function parseRoute(hash: string): Route {
   const [path, search = ''] = hash.replace(/^#\/?/, '').split('?');
@@ -50,7 +53,13 @@ export function parseRoute(hash: string): Route {
   if (first === 'agent-keys') return { page: 'agent-keys' };
   if (first === 'plans' && id) return { page: 'plan', id: decodeURIComponent(id) };
   if (first === 'plans') return { page: 'plans' };
-  if (first === 'trades' && id) return { page: 'trade', id: decodeURIComponent(id) };
+  if (first === 'review') return { page: 'review' };
+  if (first === 'trades' && id) {
+    const queue = new URLSearchParams(search).get('queue') === 'review';
+    return queue
+      ? { page: 'trade', id: decodeURIComponent(id), queue: true }
+      : { page: 'trade', id: decodeURIComponent(id) };
+  }
   const params = new URLSearchParams(search);
   const filters: Filters = {};
   for (const name of FILTERS) {

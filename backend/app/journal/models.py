@@ -243,6 +243,21 @@ class TrancheRow(Base):
     position: Mapped[int]
 
 
+class GroupingChoice(Base):
+    """The trader's merge or split: the fill joins this tranche key instead of its order's
+    (TRD-P1-001, D10da-1). The fill itself never changes."""
+
+    __tablename__ = "grouping_choices"
+    __table_args__ = (UniqueConstraint("fill_id", name="uq_grouping_choices_fill"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    fill_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("fills.id", ondelete="CASCADE"))
+    group_key: Mapped[str] = mapped_column(String(80))
+    author: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = _created()
+
+
 class StopEvent(Base):
     __tablename__ = "stop_events"
 

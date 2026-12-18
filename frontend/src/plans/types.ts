@@ -86,13 +86,34 @@ export interface Plan {
   acceptedAt: string | null;
   cancelledAt: string | null;
   state: PlanState;
+  /** open and its 24-hour wait is over (PLAN-P1-002) */
+  ready: boolean;
   tradeId: string | null;
   linkKind: 'auto' | 'user' | null;
   frozen: boolean;
   current: PlanVersion;
 }
 
+/** A linked plan against the trade's first entry (PLAN-P1-001); entry difference signed in the
+ * trade's favour, percent a fraction. */
+export interface Comparison {
+  entry: { planned: string; actual: string; difference: string; percent: string };
+  /** compared only when the rules can use the stop; otherwise `why` says what is wrong */
+  stop: {
+    planned: string;
+    actual: string | null;
+    why: string | null;
+    difference: string | null;
+    /** from each stop's own entry; change > 0 is wider than planned */
+    distance: { planned: string; actual: string; change: string; percent: string | null } | null;
+    widerBy?: string;
+  };
+  shares: { planned: number | null; actual: string; difference: string | null };
+  adds: { quantity: string; avgEntry: string }[];
+}
+
 export interface PlanDetail extends Plan {
+  againstActual: Comparison | null;
   versions: PlanVersion[];
   preview: PreviewItem[];
   ban: Ban | null;
@@ -148,7 +169,7 @@ export function planBody(values: PlanValues) {
 }
 
 export interface TradePlanView {
-  plan: (Plan & { version: PlanVersion }) | null;
+  plan: (Plan & { version: PlanVersion; againstActual: Comparison }) | null;
   suggested: { setupId: string | null; stop: string | null };
   choices: Plan[];
 }

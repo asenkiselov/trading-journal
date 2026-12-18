@@ -6,10 +6,15 @@ import { shown, trancheName } from '@/format';
 import { money } from '@/money';
 import type { TradeDetail, Tranche } from '@/types';
 import { CorrectionDialog } from './CorrectionDialog';
+import { type Regroup, RegroupDialog } from './RegroupDialog';
 import { StopDialog, type StopValues } from './StopDialog';
 import { StopHistory } from './StopHistory';
 
-type Asking = { kind: 'stop' | 'correct'; tranche: Tranche; name: string } | { kind: 'all' } | null;
+type Asking =
+  | { kind: 'stop' | 'correct'; tranche: Tranche; name: string }
+  | { kind: 'all' }
+  | { kind: 'regroup'; tranche: Tranche | null }
+  | null;
 
 const path = (tranche: Tranche, what: string) => `/api/tranches/${tranche.id}/${what}`;
 
@@ -31,6 +36,30 @@ export function TrancheTable({
   const stillOpen = trade.tranches
     .map((tranche, index) => ({ tranche, name: trancheName(index) }))
     .filter(({ tranche }) => tranche.id && tranche.openQuantity !== '0');
+
+  const [regroupError, setRegroupError] = useState<string | null>(null);
+  const known = trade.tranches.filter((t) => t.id);
+  const chosen = trade.tranches.some((t) => t.key.startsWith('group:'));
+
+  async function regroup(values: Regroup) {
+    if (values.kind === 'merge')
+      await request(`/api/trades/${trade.id}/merge`, 'POST', { trancheIds: values.trancheIds });
+    else
+      await request(`/api/tranches/${values.trancheId}/split`, 'POST', {
+        fillIds: values.fillIds,
+      });
+    await reload();
+  }
+
+  async function undoGrouping() {
+    setRegroupError(null);
+    try {
+      await request(`/api/trades/${trade.id}/grouping/reset`, 'POST', {});
+      await reload();
+    } catch (problem) {
+      setRegroupError(messageOf(problem));
+    }
+  }
 
   async function setStop(tranche: Tranche, values: StopValues) {
     await request(path(tranche, 'stops'), 'POST', values);
@@ -60,6 +89,33 @@ export function TrancheTable({
 
   return (
     <div className="space-y-3">
+      {editable && (known.length > 1 || chosen) && (
+        <div className="flex flex-wrap gap-2">
+          {known.length > 1 && (
+            <Button
+              data-testid="trade-detail-merge"
+              disabled={stale}
+              onClick={() => setAsking({ kind: 'regroup', tranche: null })}
+            >
+              Merge entries
+            </Button>
+          )}
+          {chosen && (
+            <Button
+              data-testid="trade-detail-grouping-reset"
+              disabled={stale}
+              onClick={() => void undoGrouping()}
+            >
+              Undo merges and splits
+            </Button>
+          )}
+        </div>
+      )}
+      {regroupError && (
+        <p role="alert" data-testid="regroup-error" className="text-destructive text-sm">
+          {regroupError}
+        </p>
+      )}
       {editable && stillOpen.length > 1 && (
         <Button
           data-testid="trade-stop-all"
@@ -111,6 +167,16 @@ export function TrancheTable({
                 >
                   {tranche.originalStop === null ? 'Set stop' : 'Move stop'}
                 </Button>
+                {tranche.fillIds.length > 1 && (
+                  <Button
+                    data-testid="trade-detail-split"
+                    disabled={stale}
+                    aria-label={`Split ${name}`}
+                    onClick={() => setAsking({ kind: 'regroup', tranche })}
+                  >
+                    Split
+                  </Button>
+                )}
                 {tranche.originalStop !== null && (
                   <Button
                     data-testid="tranche-stop-correct"
@@ -133,6 +199,15 @@ export function TrancheTable({
           title={`${asking.tranche.originalStop === null ? 'Set' : 'Move'} stop: ${asking.name}`}
           onClose={() => setAsking(null)}
           onSubmit={(values) => setStop(asking.tranche, values)}
+        />
+      )}
+      {asking?.kind === 'regroup' && (
+        <RegroupDialog
+          open
+          trade={trade}
+          tranche={asking.tranche}
+          onClose={() => setAsking(null)}
+          onSubmit={regroup}
         />
       )}
       {asking?.kind === 'all' && (

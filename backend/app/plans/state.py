@@ -37,6 +37,11 @@ def state(plan, at):
     return OPEN
 
 
+def is_ready(plan, at):
+    """On the ready list (PLAN-P1-002, D10da-6): open, and its 24-hour wait is over."""
+    return state(plan, at) == OPEN and at >= ready_at(plan)
+
+
 def frozen(plan):
     """Once linked, never changed again (PLAN-P0-008)."""
     return plan.ever_linked or plan.trade_id is not None

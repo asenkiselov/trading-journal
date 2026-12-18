@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { parseRoute, planHref, tradeHref, tradesHref } from './routes';
+import { parseRoute, planHref, reviewHref, tradeHref, tradesHref } from './routes';
 
 test('addresses for the list, one trade and the setups', () => {
   expect(parseRoute('')).toEqual({ page: 'trades', filters: {} });
@@ -34,4 +34,11 @@ test('filters are kept in the address, unknown ones dropped', () => {
 test('agent screens', () => {
   expect(parseRoute('#/agent-entries')).toEqual({ page: 'agent-entries' });
   expect(parseRoute('#/agent-keys')).toEqual({ page: 'agent-keys' });
+});
+
+test('the needs-review queue (TRD-P1-003)', () => {
+  expect(parseRoute('#/review')).toEqual({ page: 'review' });
+  expect(parseRoute('#/trades/t1?queue=review')).toEqual({ page: 'trade', id: 't1', queue: true });
+  expect(parseRoute('#/trades/t1')).toEqual({ page: 'trade', id: 't1' });
+  expect(reviewHref('t 1')).toBe('#/trades/t%201?queue=review');
 });

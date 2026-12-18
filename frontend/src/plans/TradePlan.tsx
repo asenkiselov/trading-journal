@@ -1,4 +1,5 @@
 /** The plan that covers a trade, what it suggests, and the choice of another (spec 5). */
+import { AgainstActual } from './AgainstActual';
 import { request } from '@/api';
 import { useFresh } from '@/breaks/useBreaks';
 import { Button } from '@/components/ui/button';
@@ -59,6 +60,7 @@ export function TradePlan({ tradeId, onChanged }: { tradeId: string; onChanged: 
             {plan.version.shares === null ? 'no size' : `${plan.version.shares} shares`} (version{' '}
             {plan.version.number})
           </p>
+          <AgainstActual compared={plan.againstActual} />
         </div>
       )}
       {data?.suggested.setupId && (

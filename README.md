@@ -42,6 +42,16 @@ Browsers share cookies between all ports of one address, so any other web server
 - **Review**: on a trade, record why it ended, the mistakes made and the lesson learnt, and attach
   chart screenshots (PNG, JPEG or WebP, up to 10 MB each): choose a file, or paste one from the
   clipboard. All of it is optional. A trade whose executions change afterwards says so.
+- **Merge and split entries**: the app groups a trade's buys (or sells, for a short) into an entry and
+  adds by the broker's order. Where that is wrong, "Merge entries" makes two or more of them one, and
+  "Split" moves some of an entry's executions to a new add; the dialog says what will happen first.
+  Only the grouping changes, never an execution, and a later sync keeps it. After a merge of entries
+  with different stops the trade asks you to pick one; a new add from a split has no stop, so the
+  trade needs review again. "Undo merges and splits" goes back to the broker's grouping; stops
+  already merged stay together. Agents cannot merge or split.
+- **Review queue**: "Review needs-review trades" opens the oldest trade that needs review, with
+  Previous and Next and its place in the queue ("2 of 5"), so several can be completed without going
+  back to the list. A trade you complete stays in place until you move on.
 - **By hand**: add an execution the broker missed, correct any execution (what was received stays
   visible), or void a typed execution or a whole trade. Voiding cannot be undone.
 - **Lists**: your setups, exit reasons and mistake tags. Retire one you no longer use; past trades
@@ -241,6 +251,13 @@ A **plan** is made before the money moves: ticker, direction, account, setup, en
   plan's setup and stop are offered there; they count only once you confirm them. A plan you unlink,
   or whose trade you void, is not given to another trade by itself, but you can still choose it or
   cancel it. Expiry is judged at the trade's first fill, as a sync can bring the fill days later.
+- **Ready to enter**: the Plans filter "Ready to enter" lists open plans whose 24 hours have passed,
+  oldest first, each marked Ready (`GET /api/plans?ready=true`, or `journal_list_plans` with ready).
+- **Plan against actual**: a linked plan, and the trade's plan panel, put the plan's entry, stop and
+  size beside the trade's first entry: its average price, its original stop and its shares. A stop
+  is compared only when the rules can use it (confirmed, not an estimate, not disputed); "wider" and
+  "tighter" compare each stop's distance from its own entry. For example, a long planned at 50 and bought at 50.5 shows "0.5 worse (-1%)". The
+  plan version is the one that covered the trade. Adds are listed, not compared.
 - **Plan rules**: from the day plans came in, a trade with no linked plan, a plan with a FAIL verdict,
   or a first fill less than 24 hours after the plan is a break. Earlier trades keep the setup rule.
 
@@ -497,6 +514,9 @@ quantities are sent and returned as text.
 | `PATCH /api/trades/{id}` | Setup, "no plan", notes, exit reason, mistake tags, lesson |
 | `POST /api/trades/{id}/void` | Set a wrong trade aside; nothing is deleted |
 | `POST /api/tranches/{id}/stops` | Record the original stop, then each move |
+| `POST /api/trades/{id}/merge` | Make two or more entries of a trade one (`trancheIds`); the trader only |
+| `POST /api/tranches/{id}/split` | Move some of an entry's executions to a new add (`fillIds`); the trader only |
+| `POST /api/trades/{id}/grouping/reset` | Back to the broker's grouping of the trade's entries |
 | `POST /api/tranches/{id}/stop-corrections` | Correct an original stop, with a reason |
 | `POST /api/fills`, `POST /api/fills/{id}/adjustments` | Add a fill by hand; correct one without changing it |
 | `POST /api/fills/{id}/void` | Set aside a fill added by hand |

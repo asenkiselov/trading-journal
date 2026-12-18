@@ -22,6 +22,7 @@ import { ResultLabel, SideLabel } from './Labels';
 import { ReviewPanel } from './ReviewPanel';
 import { ReviewReasons } from './ReviewReasons';
 import { Screenshots } from './Screenshots';
+import { ReviewQueue } from './ReviewQueue';
 import { TrancheTable } from './TrancheTable';
 import { VoidDialog } from './VoidDialog';
 
@@ -37,7 +38,7 @@ type Asking =
 const named = (f: FillView) =>
   `${f.side} of ${f.quantity} ${f.symbol} at ${money(f.price)}, ${easternTime(f.executedAt)},`;
 
-export function TradeDetail({ id }: { id: string }) {
+export function TradeDetail({ id, queue = false }: { id: string; queue?: boolean }) {
   const [asking, setAsking] = useState<Asking>(null);
   const { data, error, missing, reload, set } = useLoad<Trade>(
     `/api/trades/${encodeURIComponent(id)}`,
@@ -104,6 +105,7 @@ export function TradeDetail({ id }: { id: string }) {
   return (
     <section className="space-y-4" aria-labelledby="trade-heading">
       <Back />
+      {queue && <ReviewQueue current={data.id} changed={data} />}
       <h2 id="trade-heading" className="text-lg font-semibold">
         {data.symbol} <SideLabel direction={data.direction} /> <ResultLabel trade={data} />
         {data.needsReview && (

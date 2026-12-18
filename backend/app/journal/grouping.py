@@ -39,6 +39,8 @@ class Fill:
     execution_ref: str
     order_ref: str | None = None
     voided: bool = False
+    # the trader's merge or split (TRD-P1-001, D10da-1): the tranche to join in place of the order
+    group_key: str | None = None
 
     def __post_init__(self):
         for name in ("quantity", "price", "commission"):
@@ -155,7 +157,7 @@ class _Position:
             self.open = Trade(fill.broker, fill.account, fill.symbol, direction, fill.id, part)
             self.trades.append(self.open)
             self.lots, self.tranches = [], {}
-        base = fill.order_ref or f"fill:{fill.id}"
+        base = fill.group_key or fill.order_ref or f"fill:{fill.id}"
         tranche = self.tranches.get(base)
         if not tranche:
             used = self.keys_used.get(base, 0)

@@ -62,7 +62,10 @@ def register(server, api):
         read_only=True,
     )
     async def get_trade_plan(trade_id: UUID) -> dict:
-        """The accepted plan a trade is linked to, and how the trade compares with it."""
+        """The accepted plan a trade is linked to, and how the trade compares with it:
+        againstActual puts the plan's entry, stop and size beside the first entry (entry
+        difference signed in the trade's favour; percent a fraction; the stop only once confirmed,
+        with widerBy when it is further away than planned). Adds are listed, not compared."""
         return await get(f"/api/trades/{trade_id}/plan")
 
     @tool(server, "journal_list_setups", "GET", "/api/setups", "List setups", read_only=True)
@@ -116,9 +119,12 @@ def register(server, api):
     async def list_plans(
         state: Literal[*states.STATES] | None = None,
         symbol: Symbol | None = None,
+        ready: bool = False,
     ) -> dict:
-        """Plans with their state; open plans wait for the trader to accept them."""
-        return await get("/api/plans", state=state, symbol=symbol)
+        """Plans with their state; open plans wait for the trader to accept them. ready=True
+        lists only open plans whose 24-hour wait is over, oldest first (each plan carries
+        ready)."""
+        return await get("/api/plans", state=state, symbol=symbol, ready=ready and "true")
 
     @tool(server, "journal_get_plan", "GET", "/api/plans/{plan_id}", "Get a plan", read_only=True)
     async def get_plan(plan_id: UUID) -> dict:

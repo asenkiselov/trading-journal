@@ -27,7 +27,9 @@ def totals(db):
     """Money totals by username."""
     found = {}
     for user in db.scalars(select(User).order_by(User.username)):
-        journal = views.Journal(db, user.id)
+        # trade money does not depend on how a trade is split into entries, and a database not
+        # yet upgraded has no grouping choices (0016)
+        journal = views.Journal(db, user.id, with_choices=False)
         results = [journal.evaluate(row)[1] for row in journal.rows() if row.voided_at is None]
         zero = Decimal(0)
         # only the amounts: a database not yet upgraded lacks the newer columns

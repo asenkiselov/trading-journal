@@ -96,3 +96,39 @@ def test_other_instruments_are_not_scored_and_voided_fills_are_ignored():
 def test_floats_are_refused():
     with pytest.raises(TypeError):
         fill("buy", 1, 10, quantity=1.5)
+
+
+# Phase 10da Task 1: the trader's grouping choice (TRD-P1-001, D10da-1)
+
+
+def test_a_choice_puts_fills_of_two_orders_into_one_tranche():
+    (trade,) = trades(
+        fill("buy", 10, 100, 0, order="o1", group_key="group:a"),
+        fill("buy", 5, 104, 1, order="o2", group_key="group:a"),
+    )
+    (tranche,) = trade.tranches
+    assert tranche.key == "group:a" and tranche.quantity == D(15)
+
+
+def test_a_choice_splits_one_order_into_two_tranches():
+    first = fill("buy", 10, 100, 0, order="o1")
+    later = fill("buy", 5, 101, 0.1, order="o1", group_key="group:b")
+    (trade,) = trades(first, later)
+    assert [t.key for t in trade.tranches] == ["o1", "group:b"]
+    assert [t.quantity for t in trade.tranches] == [D(10), D(5)]
+
+
+def test_a_choice_never_changes_a_fill_or_the_trade_figures():
+    from dataclasses import replace
+
+    from app.journal.results import evaluate
+
+    plain = [fill("buy", 10, 100, 0, order="o1"), fill("buy", 5, 104, 1, order="o2"),
+             fill("sell", 15, 110, 2, commission="1")]  # fmt: skip
+    chosen = [replace(plain[0], group_key="group:a"), replace(plain[1], group_key="group:a"),
+              plain[2]]  # fmt: skip
+    (before,) = trades(*plain)
+    (after,) = trades(*chosen)
+    assert (len(before.tranches), len(after.tranches)) == (2, 1)
+    assert before.fill_ids == after.fill_ids
+    assert evaluate(before, {}).net == evaluate(after, {}).net

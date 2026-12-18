@@ -37,16 +37,23 @@ def _rounded(value, step):
         return format(value.quantize(step, ROUND_HALF_UP), "f")
 
 
+def _entered(entries):
+    shares = {}
+    for e in entries:
+        shares[str(e.fill_id)] = shares.get(str(e.fill_id), 0) + e.quantity
+    return [{"fillId": i, "quantity": number(q)} for i, q in shares.items()]
+
+
 class Journal:
     """One owner's trades, worked out once per request."""
 
-    def __init__(self, db, owner_id):
+    def __init__(self, db, owner_id, with_choices=True):
         self.db, self.owner_id = db, owner_id
         self.records = {r.id: r for r in db.scalars(store.owned(FillRecord, owner_id))}
         self.adjustments = store.adjustments_by_fill(db, owner_id)
-        self.fills = {
-            i: store.as_fill(r, self.adjustments.get(i, ())) for i, r in self.records.items()
-        }
+        self.fills = store.counted(
+            db, owner_id, self.records.values(), with_choices, self.adjustments
+        )
         self.trades, self.not_scored = group(list(self.fills.values()))
         self.by_opening = {
             (t.opening_fill_id, t.opening_part): i for i, t in enumerate(self.trades)
@@ -190,6 +197,7 @@ class Journal:
 
     def detail(self, row):
         trade, result, events, ids = self.evaluate(row)
+        entries = {t.key: t.entries for t in trade.tranches}
         tranches = [
             {
                 "id": str(ids[p.key]) if p.key in ids else None,
@@ -207,6 +215,11 @@ class Journal:
                 "stopConfirmed": p.stop_confirmed,
                 "estimated": p.estimated,
                 "stops": [stop_view(e) for e in events[p.key]],
+                # its opening fills, for a merge or split (TRD-P1-001)
+                "fillIds": list(dict.fromkeys(str(e.fill_id) for e in entries[p.key])),
+                # the shares each fill put into this entry: a fill that closed the trade before
+                # opens this one with only part of its shares
+                "entries": _entered(entries[p.key]),
             }
             for p in result.tranches
         ]

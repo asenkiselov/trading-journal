@@ -5,7 +5,7 @@ from dataclasses import replace
 from sqlalchemy import func, select
 
 from app.journal.grouping import Fill, trade_date
-from app.journal.models import FillAdjustment, FillRecord, StopEvent
+from app.journal.models import FillAdjustment, FillRecord, GroupingChoice, StopEvent
 from app.journal.results import Stop
 
 OVERRIDABLE = ("quantity", "price", "commission", "executed_at")
@@ -44,7 +44,26 @@ def adjustments_by_fill(db, owner_id):
     return found
 
 
-def as_fill(record, adjustments=()):
+def choices_by_fill(db, owner_id):
+    """{fill id: group key} of the trader's merges and splits (D10da-1)."""
+    query = select(GroupingChoice.fill_id, GroupingChoice.group_key).where(
+        GroupingChoice.owner_id == owner_id
+    )
+    return dict(db.execute(query).all())
+
+
+def counted(db, owner_id, records, with_choices=True, adjustments=None):
+    """{fill id: the fill as it counts}: adjustments and grouping choices applied. Every
+    grouping reads its fills through here, so the list, a trade and the statistics agree.
+    Without choices only the split of a trade into entries differs, never a trade or its money
+    (see test_property_choices_move_fills_between_tranches_only)."""
+    if adjustments is None:
+        adjustments = adjustments_by_fill(db, owner_id)
+    choices = choices_by_fill(db, owner_id) if with_choices else {}
+    return {r.id: as_fill(r, adjustments.get(r.id, ()), choices.get(r.id)) for r in records}
+
+
+def as_fill(record, adjustments=(), group_key=None):
     """The fill as it counts: the original with later adjustments on top."""
     values = {name: getattr(record, name) for name in OVERRIDABLE}
     for adjustment in adjustments:
@@ -63,13 +82,12 @@ def as_fill(record, adjustments=()):
         **values,
     )
     voided = record.voided_at is not None or record.cancelled_at is not None
-    return replace(fill, voided=voided)
+    return replace(fill, voided=voided, group_key=group_key)
 
 
 def load_fills(db, owner_id, position=None):
     query = in_position(FillRecord, owner_id, position) if position else owned(FillRecord, owner_id)
-    adjustments = adjustments_by_fill(db, owner_id)
-    return [as_fill(r, adjustments.get(r.id, ())) for r in db.scalars(query)]
+    return list(counted(db, owner_id, db.scalars(query)).values())
 
 
 def stop_history(db, owner_id):

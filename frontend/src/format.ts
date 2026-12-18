@@ -19,3 +19,20 @@ export function percent(ratio: string | null) {
 export const RESULTS = { open: 'Open', win: 'Win', loss: 'Loss', be: 'Break even' } as const;
 export const DIRECTIONS = { long: 'Long', short: 'Short' } as const;
 export const trancheName = (index: number) => (index === 0 ? 'Entry' : `Add ${index}`);
+
+const SCALE = 10n ** 8n;
+
+/** Exact sum of decimal strings (shares have up to 8 places), as a plain decimal string. */
+export function addDecimals(values: string[]) {
+  let total = 0n;
+  for (const value of values) {
+    const negative = value.startsWith('-');
+    const [whole, fraction = ''] = value.replace('-', '').split('.');
+    const units = BigInt(whole || '0') * SCALE + BigInt(fraction.padEnd(8, '0').slice(0, 8));
+    total += negative ? -units : units;
+  }
+  const negative = total < 0n;
+  const size = negative ? -total : total;
+  const fraction = (size % SCALE).toString().padStart(8, '0').replace(/0+$/, '');
+  return `${negative ? '-' : ''}${size / SCALE}${fraction ? `.${fraction}` : ''}`;
+}

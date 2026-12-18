@@ -2,9 +2,11 @@
 
 from datetime import date, datetime
 from typing import Annotated, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.exceptions import RequestValidationError
+from sqlalchemy import delete
 
 from app.journal import schemas, store, views
 from app.journal.deps import Db, Owner, fetch
@@ -12,6 +14,7 @@ from app.journal.grouping import group
 from app.journal.models import (
     ExitReason,
     FillRecord,
+    GroupingChoice,
     MistakeTag,
     Setup,
     StopEvent,
@@ -255,3 +258,111 @@ def correct_stop(tranche_id: UUID, body: schemas.Correction, db: Db, owner: Owne
         raise HTTPException(409, "There is no original stop to correct yet.")
     _check_side(trade, tranche, body.price)
     return _add_stop(db, owner, trade_row, row, "correction", body.price, now(), body.reason)
+
+
+# Merge and split entries (TRD-P1-001; D10da-1 to D10da-4). Only a grouping choice per fill is
+# stored; the fills never change. The trader only: these routes are not in AGENT_ROUTES.
+
+
+def _refused(field, kind):
+    return RequestValidationError([{"loc": ("body", field), "type": kind}])
+
+
+def _changeable(db, owner_id, trade_id):
+    store.lock(db, owner_id)
+    journal, row = _trade(db, owner_id, trade_id)
+    if row.voided_at:
+        raise HTTPException(409, "The trade is voided.")
+    trade, _, _, ids = journal.evaluate(row)
+    return row, trade, ids
+
+
+def _choose(db, owner, fill_ids, key):
+    """Each fill joins tranche `key`, or its order again when `key` is None."""
+    db.execute(
+        delete(GroupingChoice).where(
+            GroupingChoice.owner_id == owner.id, GroupingChoice.fill_id.in_(fill_ids)
+        )
+    )
+    if key:
+        for fill_id in fill_ids:
+            db.add(
+                GroupingChoice(
+                    owner_id=owner.id, fill_id=fill_id, group_key=key, author=owner.username
+                )
+            )
+    db.flush()
+
+
+def _regrouped(db, owner, row):
+    rebuild(db, owner.id, row.broker, row.account, row.symbol)
+    refresh(db, owner.id)
+    db.commit()
+    db.expire_all()
+    journal, row = _trade(db, owner.id, row.id)
+    return journal.detail(row)
+
+
+def _new_key():
+    return f"group:{uuid4().hex}"
+
+
+def _opening(tranche):
+    return list(dict.fromkeys(e.fill_id for e in tranche.entries))
+
+
+@router.post("/trades/{trade_id}/merge")
+def merge_entries(trade_id: UUID, body: schemas.Merge, db: Db, owner: Owner):
+    """Two or more entries of this trade become one; stops follow the rebuild's rule."""
+    row, trade, ids = _changeable(db, owner.id, trade_id)
+    wanted = list(dict.fromkeys(body.tranche_ids))
+    keys = {row_id: key for key, row_id in ids.items()}
+    if len(wanted) < 2:
+        raise _refused("trancheIds", "too_short")
+    if any(i not in keys for i in wanted):
+        raise _refused("trancheIds", "not_in_trade")
+    picked = [t for t in trade.tranches if t.key in {keys[i] for i in wanted}]
+    _choose(db, owner, [f for t in picked for f in _opening(t)], _new_key())
+    return _regrouped(db, owner, row)
+
+
+@router.post("/tranches/{tranche_id}/split")
+def split_entry(tranche_id: UUID, body: schemas.Split, db: Db, owner: Owner):
+    """The named opening fills and the rest become two entries. The part with the entry's
+    earliest fill stays the entry, with its stops; the other is a new add (D10da-3)."""
+    store.lock(db, owner.id)
+    tranche_row = fetch(db, TrancheRow, owner.id, tranche_id)
+    if not tranche_row.trade_id:
+        raise HTTPException(404, "Not found.")
+    row, trade, ids = _changeable(db, owner.id, tranche_row.trade_id)
+    key = next((k for k, row_id in ids.items() if row_id == tranche_row.id), None)
+    if key is None:
+        raise HTTPException(409, "The entry has changed; open the trade again.")
+    tranche = next(t for t in trade.tranches if t.key == key)
+    held = _opening(tranche)
+    named = set(body.fill_ids)
+    if not named or named == set(held) or not named <= set(held):
+        raise _refused("fillIds", "not_a_part_of_the_entry")
+    moving = [f for f in held if f in named]
+    if held[0] in named:
+        moving = [f for f in held if f not in named]
+    staying = [f for f in held if f not in moving]
+    # "#2" marks a key seen in a second trade; the stored key is the key itself
+    base = tranche.key.split("#")[0]
+    _choose(db, owner, staying, base if base.startswith("group:") else None)
+    _choose(db, owner, moving, _new_key())
+    # the entry's row goes where its first fill goes (rebuild): make that the earliest kept fill,
+    # so the kept part keeps the row and its stops (D10da-3)
+    kept = [str(f) for f in staying]
+    tranche_row.fill_ids = kept + [i for i in tranche_row.fill_ids if i not in kept]
+    db.flush()
+    return _regrouped(db, owner, row)
+
+
+@router.post("/trades/{trade_id}/grouping/reset")
+def reset_grouping(trade_id: UUID, db: Db, owner: Owner):
+    """Back to grouping by order (D10da-4)."""
+    row, trade, _ = _changeable(db, owner.id, trade_id)
+    # its entries' fills only: a fill that closes this trade may open the next, with its own choice
+    _choose(db, owner, [f for t in trade.tranches for f in _opening(t)], None)
+    return _regrouped(db, owner, row)

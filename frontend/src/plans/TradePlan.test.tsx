@@ -45,6 +45,7 @@ const plan = (over: Partial<Plan> = {}): Plan => ({
   acceptedAt: null,
   cancelledAt: null,
   state: 'linked',
+  ready: false,
   tradeId: 't1',
   linkKind: 'auto',
   frozen: true,
@@ -53,7 +54,23 @@ const plan = (over: Partial<Plan> = {}): Plan => ({
 });
 
 const view = (over: Partial<TradePlanView> = {}): TradePlanView => ({
-  plan: { ...plan(), version },
+  plan: {
+    ...plan(),
+    version,
+    // made up: bought at the plan's price, the stop not confirmed yet
+    againstActual: {
+      entry: { planned: '50', actual: '50', difference: '0', percent: '0' },
+      stop: {
+        planned: '48',
+        actual: null,
+        why: 'the stop of AAA is not set',
+        difference: null,
+        distance: null,
+      },
+      shares: { planned: 100, actual: '100', difference: '0' },
+      adds: [],
+    },
+  },
   suggested: { setupId: 's1', stop: '48' },
   choices: [plan(), plan({ id: 'p0', state: 'open', tradeId: null, frozen: false })],
   ...over,
@@ -69,6 +86,7 @@ test('shows the linked plan and what it suggests', async () => {
   expect(panel.textContent).toContain('2026-12-01 10:00 ET');
   expect(panel.textContent).toContain('Suggested by the plan: setup Breakout');
   expect(panel.textContent).toContain('Suggested by the plan: stop 48');
+  expect(within(panel).getByTestId('plan-actual').textContent).toContain('Entry5050as planned');
 });
 
 test('says when there is no plan', async () => {

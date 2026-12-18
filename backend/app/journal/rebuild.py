@@ -215,11 +215,13 @@ def _place_tranches(db, owner_id, position, trades, rows, existing):
         for trade, trade_row in zip(trades, rows, strict=True)
         for number, tranche in enumerate(trade.tranches)
     ]
-    # a row's first fill is the one it was made for, so it goes where that fill goes
+    # a row's first fill is the one it was made for, so it goes where that fill goes; between
+    # rows that share as many fills, the one made for the earlier fill stays (D10da-3)
     candidates = sorted(
         (
             row.fill_ids[0] not in fill_ids,
             -len(set(row.fill_ids) & set(fill_ids)),
+            fill_ids.index(row.fill_ids[0]) if row.fill_ids[0] in fill_ids else 0,
             index,
             str(row.id),
             row,
@@ -229,7 +231,7 @@ def _place_tranches(db, owner_id, position, trades, rows, existing):
         if set(row.fill_ids) & set(fill_ids)
     )
     placed, used = {}, set()
-    for _, _, index, row_id, row in candidates:
+    for _, _, _, index, row_id, row in candidates:
         if index not in placed and row_id not in used:
             placed[index] = row
             used.add(row_id)

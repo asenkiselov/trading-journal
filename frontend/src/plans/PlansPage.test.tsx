@@ -48,6 +48,7 @@ const plan = (over: Partial<Plan> = {}): Plan => ({
   acceptedAt: null,
   cancelledAt: null,
   state: 'open',
+  ready: false,
   tradeId: null,
   linkKind: null,
   frozen: false,
@@ -57,6 +58,7 @@ const plan = (over: Partial<Plan> = {}): Plan => ({
 
 const detail = (over: Partial<PlanDetail> = {}): PlanDetail => ({
   ...plan(),
+  againstActual: null,
   versions: [version({ number: 2, stop: '47' }), version()],
   preview: [
     { rule: 'openPositions', status: 'break', limit: '1', actual: '2', missing: [] },
@@ -203,4 +205,19 @@ test('cancels a plan', async () => {
   await waitFor(() => expect(calls.sent('POST')).toHaveLength(1));
   expect((await screen.findByTestId('plan-state')).textContent).toContain('Cancelled');
   await act(async () => {});
+});
+
+test('the ready list: open plans whose 24 hours have passed (PLAN-P1-002)', async () => {
+  const sent = server({
+    'GET /api/plans': [200, [plan(), plan({ id: 'p2' })]],
+    'GET /api/plans?ready=true': [200, [plan({ id: 'p3', ready: true })]],
+    'GET /api/setups': [200, { items: [] }],
+  });
+  render(<PlansPage />);
+  await screen.findAllByTestId('plan-list-row');
+  fireEvent.change(screen.getByTestId('plan-filter'), { target: { value: 'ready' } });
+  const row = await screen.findByTestId('plan-list-row');
+  expect(row.getAttribute('data-id')).toBe('p3');
+  expect(within(row).getByTestId('plan-ready').textContent).toBe('Ready');
+  expect(sent.calls.map((c) => c.path)).toContain('/api/plans?ready=true');
 });
