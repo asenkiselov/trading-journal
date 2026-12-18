@@ -20,7 +20,7 @@ export function Th({ className, ...props }: ComponentProps<'th'>) {
     <th
       scope="col"
       className={cn(
-        'bg-card text-muted-foreground sticky top-0 border-b px-2 py-2 text-[11px] font-semibold tracking-wide whitespace-nowrap uppercase',
+        'bg-card text-muted-foreground sticky top-0 border-b px-2 py-2 text-xs font-medium whitespace-nowrap',
         className,
       )}
       {...props}

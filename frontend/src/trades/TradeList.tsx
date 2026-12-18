@@ -23,6 +23,8 @@ interface Listed {
   totals: Figures;
 }
 
+// figures sit right-aligned, so their digits line up down the column
+const NUMBERS = new Set(['Entry', 'Shares', 'Exit', 'Cost', 'Net', 'Net %', 'R']);
 const COLUMNS = [
   'Result',
   'Side',
@@ -156,7 +158,9 @@ function Trades({ items }: { items: TradeSummary[] }) {
         <thead>
           <tr>
             {COLUMNS.map((name) => (
-              <Th key={name}>{name}</Th>
+              <Th key={name} className={NUMBERS.has(name) ? 'text-right' : undefined}>
+                {name}
+              </Th>
             ))}
           </tr>
         </thead>
@@ -173,7 +177,7 @@ function Trades({ items }: { items: TradeSummary[] }) {
                 <a
                   href={tradeHref(t.id)}
                   data-testid="trade-list-open"
-                  className="text-accent font-semibold underline"
+                  className="text-accent font-semibold underline-offset-2 hover:underline"
                 >
                   {t.symbol}
                 </a>
@@ -185,18 +189,18 @@ function Trades({ items }: { items: TradeSummary[] }) {
                 {t.changedSinceReview && <Badge className="ml-2">Changed since review</Badge>}
               </Td>
               <Td>{t.entryDate}</Td>
-              <Td>{money(t.avgEntry)}</Td>
-              <Td>{t.quantity}</Td>
+              <Td className="text-right">{money(t.avgEntry)}</Td>
+              <Td className="text-right">{t.quantity}</Td>
               <Td>{shown(t.exitDate)}</Td>
-              <Td>{money(t.avgExit)}</Td>
-              <Td>{money(t.cost)}</Td>
-              <Td>
+              <Td className="text-right">{money(t.avgExit)}</Td>
+              <Td className="text-right">{money(t.cost)}</Td>
+              <Td className="text-right">
                 <Amount value={t.net} />
               </Td>
-              <Td>
+              <Td className="text-right">
                 <Amount value={t.netPercent} text={percent(t.netPercent)} />
               </Td>
-              <Td>
+              <Td className="text-right">
                 <Amount value={t.r} text={shown(t.r)} />
               </Td>
               <Td>{t.setup?.name ?? (t.noPlan ? 'No plan' : shown(null))}</Td>
