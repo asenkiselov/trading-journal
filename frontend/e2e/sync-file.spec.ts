@@ -94,7 +94,7 @@ test('load a Flex file, see it in the history, a period return and a split previ
   const symbol = `SF${Date.now().toString(36).toUpperCase().slice(-4)}`;
 
   await signIn(page, '/#/sync');
-  await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sync', exact: true })).toBeVisible();
   const connection = { queryId: '55', historyStart: '2001-05-01' };
   expect(await send(page, 'PUT', '/api/connections/ibkr', connection)).toBe(200);
   await page.reload();
