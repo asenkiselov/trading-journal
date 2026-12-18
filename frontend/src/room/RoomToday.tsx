@@ -1,4 +1,4 @@
-import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import { easternTime } from '@/easternTime';
 import { useFresh } from '@/breaks/useBreaks';
 import { figure, ruleOf } from '@/breaks/names';
@@ -34,14 +34,14 @@ export function RoomToday() {
   if (!data?.accounts?.length) return null;
   const several = data.accounts.length > 1;
   return (
-    <section data-testid="room-today" aria-labelledby="room-heading" className="mb-4 space-y-3">
-      <h2 id="room-heading" className="text-lg font-semibold">
+    <section data-testid="room-today" aria-labelledby="room-heading" className="mb-8 space-y-4">
+      <h2 id="room-heading" className="text-muted-foreground text-sm font-medium">
         Room today
       </h2>
       {data.accounts.map((account) => (
         <Account key={`${account.broker}-${account.account}`} room={account} named={several} />
       ))}
-      <p data-testid="room-basis" className="text-muted-foreground text-sm">
+      <p data-testid="room-basis" className="text-muted-foreground max-w-[80ch] text-sm">
         {data.syncedAt
           ? `From the journal as of the last good sync, ${easternTime(data.syncedAt)}, and what you typed in. Later executions are not counted until the next sync.`
           : 'No sync has succeeded yet: only what you typed in is counted.'}{' '}
@@ -53,19 +53,19 @@ export function RoomToday() {
 
 function Account({ room, named }: { room: AccountRoom; named: boolean }) {
   return (
-    <Card data-testid="room-account" className="space-y-3 p-4 text-sm">
+    <div data-testid="room-account" className="space-y-4">
       {named && (
-        <h3 className="font-semibold">
+        <h3 className="text-sm font-semibold">
           {room.broker.toUpperCase()} {room.account}
         </h3>
       )}
       <Summary room={room} />
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="bg-card divide-y rounded-md border text-sm">
         {room.items.map((item) => (
           <Item key={item.rule} item={item} />
         ))}
       </ul>
-    </Card>
+    </div>
   );
 }
 
@@ -93,10 +93,48 @@ function Summary({ room }: { room: AccountRoom }) {
   return (
     <p
       data-testid="room-state"
-      className={room.state === 'blocked' ? 'text-loss font-semibold' : 'font-semibold'}
+      className={cn(
+        // the screen's one bold element: can a new trade be taken now?
+        'max-w-[34ch] text-2xl leading-tight font-bold tracking-tight text-balance sm:text-3xl',
+        room.state === 'blocked' && 'text-loss',
+        room.state === 'unknown' && 'text-open',
+      )}
     >
       {text}
     </p>
+  );
+}
+
+/** How full a limit is, 0 to 1, for the bar only; null when it cannot be drawn. */
+function share(item: RoomItem) {
+  if (item.limit === null || item.used === null) return null;
+  const limit = Number(item.limit);
+  const used = Number(item.used);
+  if (!(limit > 0) || !Number.isFinite(used)) return item.full ? 1 : null;
+  return Math.min(1, Math.max(0, used / limit));
+}
+
+function Gauge({ item }: { item: RoomItem }) {
+  const part = share(item);
+  if (item.limit === null) return <div className="bg-gauge-track h-2 rounded-full opacity-50" />;
+  if (part === null)
+    // not known: hatched, so it never reads as empty
+    return (
+      <div
+        className="h-2 rounded-full"
+        style={{
+          background:
+            'repeating-linear-gradient(135deg, var(--warn) 0 1.5px, var(--warn-soft) 1.5px 6px)',
+        }}
+      />
+    );
+  return (
+    <div className="bg-gauge-track h-2 overflow-hidden rounded-full">
+      <div
+        className={cn('h-full rounded-full', item.full ? 'bg-loss' : 'bg-gauge')}
+        style={{ width: `${part * 100}%` }}
+      />
+    </div>
   );
 }
 
@@ -114,12 +152,29 @@ function Item({ item }: { item: RoomItem }) {
   else if (item.limit === null) used = `${atLeast}${value(item.used)} now`;
   else used = `${atLeast}${value(item.used)} of ${value(item.limit)} used`;
   return (
-    <li data-testid="room-item" data-id={item.rule} className="space-y-0.5">
-      <div className="text-muted-foreground">{nameOf(item.rule)}</div>
-      <div className={item.full ? 'text-loss font-semibold' : 'font-semibold'}>{main}</div>
-      {used && <div>{used}</div>}
+    <li
+      data-testid="room-item"
+      data-id={item.rule}
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 sm:grid-cols-[11rem_minmax(6rem,1fr)_9rem_10rem]"
+    >
+      <div className="font-medium">{nameOf(item.rule)}</div>
+      <div className="col-span-2 row-start-2 sm:col-span-1 sm:row-start-auto" aria-hidden="true">
+        <Gauge item={item} />
+      </div>
+      <div
+        className={cn(
+          'text-right font-semibold sm:text-left',
+          item.full && 'text-loss',
+          item.limit !== null && item.left === null && 'text-open',
+        )}
+      >
+        {main}
+      </div>
+      <div className="text-muted-foreground col-span-2 sm:col-span-1">{used}</div>
       {item.missing.length > 0 && (
-        <div className="text-muted-foreground">Missing: {item.missing.join('; ')}</div>
+        <div className="text-muted-foreground col-span-full">
+          Missing: {item.missing.join('; ')}
+        </div>
       )}
     </li>
   );

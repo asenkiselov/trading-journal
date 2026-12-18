@@ -11,5 +11,6 @@ export function ResultLabel({ trade }: { trade: TradeSummary }) {
 }
 
 export function SideLabel({ direction }: { direction: TradeSummary['direction'] }) {
-  return <Badge tone={direction === 'long' ? 'gain' : 'loss'}>{DIRECTIONS[direction]}</Badge>;
+  // long and short are directions, not results: their own colours, no fill
+  return <Badge tone={direction}>{DIRECTIONS[direction]}</Badge>;
 }

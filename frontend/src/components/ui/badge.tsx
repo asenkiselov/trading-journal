@@ -2,10 +2,12 @@ import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
 const TONES = {
-  none: '',
-  gain: 'border-gain text-gain',
-  loss: 'border-loss text-loss',
-  open: 'border-open text-open',
+  none: 'bg-gauge-track text-foreground',
+  gain: 'bg-gain-soft text-gain',
+  loss: 'bg-loss-soft text-loss',
+  open: 'bg-warn-soft text-open',
+  long: 'text-long',
+  short: 'text-short',
 };
 
 export function Badge({
@@ -16,7 +18,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-block rounded border px-1.5 py-0.5 text-[11px] font-semibold tracking-wide uppercase',
+        'inline-block rounded px-1.5 py-0.5 text-xs font-semibold',
         TONES[tone],
         className,
       )}

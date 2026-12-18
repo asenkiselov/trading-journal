@@ -5,48 +5,54 @@
 /* light and dark colours; both meet WCAG AA contrast for text */
 :root {
   color-scheme: light;
-  --background: #f5f7fa;
-  --foreground: #141a26;
-  --card: #ffffff;
-  --card-foreground: #141a26;
-  --muted-foreground: #4b5567;
-  --border: #d5dae3;
-  --input: #6b7280;
-  --destructive: #b91c1c;
-  --accent: #1d4ed8;
-  --accent-foreground: #ffffff;
-  --gain: #166534;
-  --loss: #b91c1c;
-  --open: #92400e;
-  /* market tab: soft fills under the gain and loss text, a warning, long and short marks */
-  --gain-soft: #dcfce7;
-  --loss-soft: #fee2e2;
-  --warn: #92400e;
-  --warn-soft: #fef3c7;
-  --long: #1d4ed8;
-  --short: #c2410c;
+  /* a ruled trading-plan sheet: pale paper, navy ink, pencil grey; colour only where it means
+     something (gain, loss, not known, long, short). Text meets WCAG AA on paper and sheet. */
+  --background: #eef2f0;
+  --foreground: #13233d;
+  --card: #fafbfa;
+  --card-foreground: #13233d;
+  --muted-foreground: #52606d;
+  --border: #c7d1cd;
+  --input: #66737d;
+  --destructive: #a2232f;
+  --accent: #13233d;
+  --accent-foreground: #fafbfa;
+  --gain: #0d6a4c;
+  --loss: #a2232f;
+  --open: #8a5800;
+  --gain-soft: #dcefe6;
+  --loss-soft: #f6e1e2;
+  --warn: #8a5800;
+  --warn-soft: #f5ead2;
+  --long: #1d4c8f;
+  --short: #9a3f12;
+  /* headroom bars: the part used, its track */
+  --gauge: #13233d;
+  --gauge-track: #d9e0dd;
 }
 .dark {
   color-scheme: dark;
-  --background: #0d111c;
-  --foreground: #e6eaf2;
-  --card: #151c2c;
-  --card-foreground: #e6eaf2;
-  --muted-foreground: #9ca6bb;
-  --border: #2a3448;
-  --input: #7f8aa3;
-  --destructive: #fca5a5;
-  --accent: #93c5fd;
-  --accent-foreground: #0d111c;
-  --gain: #4ade80;
-  --loss: #fca5a5;
-  --open: #fbbf24;
-  --gain-soft: #12301d;
-  --loss-soft: #3a1518;
-  --warn: #fbbf24;
-  --warn-soft: #33270a;
-  --long: #93c5fd;
-  --short: #fdba74;
+  --background: #0f1615;
+  --foreground: #e2eae7;
+  --card: #162120;
+  --card-foreground: #e2eae7;
+  --muted-foreground: #9aaaa5;
+  --border: #2c3a37;
+  --input: #7d8c87;
+  --destructive: #f2949c;
+  --accent: #e2eae7;
+  --accent-foreground: #0f1615;
+  --gain: #5fc39c;
+  --loss: #f2949c;
+  --open: #e3b45b;
+  --gain-soft: #163329;
+  --loss-soft: #3a1c20;
+  --warn: #e3b45b;
+  --warn-soft: #33290f;
+  --long: #9cc0f2;
+  --short: #f0a77e;
+  --gauge: #c9d6d1;
+  --gauge-track: #24312e;
 }
 @theme inline {
   --color-background: var(--background);
@@ -68,6 +74,9 @@
   --color-warn-soft: var(--warn-soft);
   --color-long: var(--long);
   --color-short: var(--short);
+  --color-gauge: var(--gauge);
+  --color-gauge-track: var(--gauge-track);
+  --font-sans: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
 }
 @layer base {
   *,
@@ -78,4 +87,6 @@
 }
 body {
   @apply bg-background text-foreground;
+  /* figures line up in columns everywhere */
+  font-variant-numeric: tabular-nums;
 }
