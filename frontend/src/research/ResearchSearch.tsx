@@ -53,7 +53,12 @@ export function useResearchSearch(label: string) {
           Search
         </Button>
         {(words || typed) && (
-          <Button type="button" data-testid="research-search-clear" onClick={clear}>
+          <Button
+            variant="secondary"
+            type="button"
+            data-testid="research-search-clear"
+            onClick={clear}
+          >
             Clear
           </Button>
         )}

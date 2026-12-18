@@ -10,7 +10,7 @@ export function LimitsPage() {
   const { data, error, set } = useLoad<RulesState>('/api/rules');
   return (
     <section aria-labelledby="limits-heading" className="space-y-6">
-      <h2 id="limits-heading" className="text-lg font-semibold">
+      <h2 id="limits-heading" className="text-2xl font-semibold tracking-tight">
         Limits
       </h2>
       {error && (

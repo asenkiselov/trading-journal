@@ -49,7 +49,7 @@ export function NameList({
 
   return (
     <section aria-labelledby={`${prefix}-heading`}>
-      <h3 id={`${prefix}-heading`} className="mb-3 font-semibold">
+      <h3 id={`${prefix}-heading`} className="mb-3 text-base font-semibold">
         {title}
       </h3>
       <form onSubmit={add} className="mb-4 flex items-end gap-2">
@@ -93,6 +93,7 @@ export function NameList({
                     Save name
                   </Button>
                   <Button
+                    variant="secondary"
                     type="button"
                     data-testid={`${prefix}-rename-cancel`}
                     onClick={() => setRenaming(null)}

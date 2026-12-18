@@ -4,7 +4,7 @@ import { NameList } from './NameList';
 export function Lists() {
   return (
     <section aria-labelledby="lists-heading">
-      <h2 id="lists-heading" className="mb-3 text-lg font-semibold">
+      <h2 id="lists-heading" className="mb-3 text-2xl font-semibold tracking-tight">
         Lists
       </h2>
       <div className="grid gap-6 xl:grid-cols-3">

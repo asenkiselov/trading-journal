@@ -29,7 +29,7 @@ function reasons(trade: TradeDetail) {
 export function ReviewReasons({ trade }: { trade: TradeDetail }) {
   return (
     <Card data-testid="trade-review-reasons" className="p-4">
-      <h3 className="mb-1 font-semibold">Needs review</h3>
+      <h3 className="mb-1 text-base font-semibold">Needs review</h3>
       <p className="text-muted-foreground mb-2 text-sm">No R is counted until this is settled.</p>
       <ul className="list-disc pl-5 text-sm">
         {reasons(trade).map((reason) => (

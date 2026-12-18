@@ -10,7 +10,7 @@ const or = (value: string | null, shown: (v: string) => string = money) =>
 export function Figures({ found }: { found: Account }) {
   return (
     <Card data-testid="account-figures" className="space-y-2 p-4 text-sm">
-      <h3 className="font-semibold">
+      <h3 className="text-base font-semibold">
         {found.account} · as of {found.asOf}
       </h3>
       <dl className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-[auto_1fr]">

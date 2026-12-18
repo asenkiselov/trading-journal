@@ -95,6 +95,7 @@ export function PeriodsView({ kind }: { kind: 'weekly' | 'monthly' }) {
         )}
         <div className="flex items-end">
           <Button
+            variant="secondary"
             type="button"
             data-testid="statistics-filter-clear"
             onClick={() => setFilter(NO_FILTER)}

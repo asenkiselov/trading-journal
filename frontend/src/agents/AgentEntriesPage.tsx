@@ -24,7 +24,7 @@ export function AgentEntriesPage() {
 
   return (
     <section aria-labelledby="agent-entries-heading" className="space-y-3 text-sm">
-      <h2 id="agent-entries-heading" className="text-lg font-semibold">
+      <h2 id="agent-entries-heading" className="text-2xl font-semibold tracking-tight">
         From agents
       </h2>
       <p className="text-muted-foreground">

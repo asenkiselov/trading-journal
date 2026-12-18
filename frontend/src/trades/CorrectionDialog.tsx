@@ -76,6 +76,7 @@ export function CorrectionDialog({
         )}
         <div className="flex justify-end gap-2">
           <Button
+            variant="secondary"
             type="button"
             data-testid="correction-cancel"
             onClick={onClose}

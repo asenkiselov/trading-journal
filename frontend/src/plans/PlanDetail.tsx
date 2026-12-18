@@ -53,7 +53,7 @@ export function PlanDetailPage({ id }: { id: string }) {
 
   return (
     <section aria-labelledby="plan-heading" className="space-y-3">
-      <h2 id="plan-heading" className="text-lg font-semibold">
+      <h2 id="plan-heading" className="text-2xl font-semibold tracking-tight">
         Plan: {data.symbol} {data.direction} ({data.broker} {data.account})
       </h2>
       <p data-testid="plan-state">
@@ -117,7 +117,7 @@ export function PlanDetailPage({ id }: { id: string }) {
         </Card>
       )}
       <Card className="p-4">
-        <h3 className="mb-2 font-semibold">If it were entered now</h3>
+        <h3 className="mb-2 text-base font-semibold">If it were entered now</h3>
         <Preview
           shares={now.shares}
           risk={now.risk}
@@ -129,7 +129,7 @@ export function PlanDetailPage({ id }: { id: string }) {
           ban={data.ban}
         />
       </Card>
-      <h3 className="font-semibold">Versions, newest first</h3>
+      <h3 className="text-base font-semibold">Versions, newest first</h3>
       <ul className="space-y-2">
         {data.versions.map((v) => (
           <li key={v.number}>

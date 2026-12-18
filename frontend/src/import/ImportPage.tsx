@@ -33,7 +33,7 @@ function Preview({ data, onApply }: { data: Imported; onApply: () => void }) {
   );
   return (
     <Card data-testid="import-preview" className="space-y-2 p-4 text-sm">
-      <h3 className="font-semibold">What Apply would do</h3>
+      <h3 className="text-base font-semibold">What Apply would do</h3>
       {total === 0 && <p data-testid="import-nothing">Nothing left to add.</p>}
       <ul className="space-y-1">
         {worth.map((trade) => (
@@ -88,7 +88,7 @@ export function ImportPage() {
 
   return (
     <section aria-labelledby="import-heading" className="space-y-3">
-      <h2 id="import-heading" className="text-lg font-semibold">
+      <h2 id="import-heading" className="text-2xl font-semibold tracking-tight">
         Import the workbook
       </h2>
       <Card className="space-y-2 p-4 text-sm">
@@ -142,6 +142,7 @@ export function ImportPage() {
           </p>
           <div className="flex justify-end gap-2">
             <Button
+              variant="secondary"
               data-testid="import-confirm-cancel"
               disabled={sending}
               onClick={() => setConfirming(false)}

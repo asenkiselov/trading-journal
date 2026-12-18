@@ -73,7 +73,13 @@ export function StopDialog({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button type="button" data-testid="stop-cancel" onClick={onClose} disabled={sending}>
+          <Button
+            variant="secondary"
+            type="button"
+            data-testid="stop-cancel"
+            onClick={onClose}
+            disabled={sending}
+          >
             Cancel
           </Button>
           <Button type="submit" data-testid="stop-save" disabled={sending}>

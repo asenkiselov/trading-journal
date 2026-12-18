@@ -36,7 +36,7 @@ export function SignIn({ onSignedIn, initialError }: Props) {
   return (
     <Card className="mx-auto max-w-sm">
       <form onSubmit={submit} className="space-y-4">
-        <h2 className="text-lg font-semibold">Sign in</h2>
+        <h2 className="text-2xl font-semibold tracking-tight">Sign in</h2>
         <div>
           <Label htmlFor="username">Username</Label>
           <Input

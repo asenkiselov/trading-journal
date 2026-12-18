@@ -81,7 +81,7 @@ export function WatchModal({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button type="button" data-testid="watch-cancel" onClick={onClose}>
+          <Button variant="secondary" type="button" data-testid="watch-cancel" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" data-testid="watch-save" disabled={sending}>

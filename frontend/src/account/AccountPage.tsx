@@ -50,7 +50,7 @@ export function AccountPage() {
   return (
     <section aria-labelledby="account-heading" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="account-heading" className="text-lg font-semibold">
+        <h2 id="account-heading" className="text-2xl font-semibold tracking-tight">
           Account
         </h2>
         <Button

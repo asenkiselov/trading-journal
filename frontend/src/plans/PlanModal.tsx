@@ -194,7 +194,7 @@ export function PlanModal({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button type="button" data-testid="plan-close" onClick={onClose}>
+          <Button variant="secondary" type="button" data-testid="plan-close" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" data-testid="plan-save" disabled={sending}>

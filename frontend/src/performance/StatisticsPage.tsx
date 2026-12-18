@@ -76,7 +76,7 @@ function Figure({ label, value, note }: { label: string; value: ReactNode; note?
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="space-y-2">
-      <h3 className="font-semibold">{title}</h3>
+      <h3 className="text-base font-semibold">{title}</h3>
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</dl>
     </section>
   );
@@ -102,7 +102,7 @@ function Account({ account }: { account: AccountFigures }) {
   ];
   return (
     <Card data-testid="statistics-account" className="space-y-2 p-4">
-      <h3 className="font-semibold">
+      <h3 className="text-base font-semibold">
         {account.broker} {account.account}
       </h3>
       <p className="text-muted-foreground text-xs">
@@ -185,7 +185,12 @@ function Filters({
         </Select>
       </div>
       <div className="flex items-end">
-        <Button type="button" data-testid="statistics-filter-clear" onClick={() => set(NO_FILTER)}>
+        <Button
+          variant="secondary"
+          type="button"
+          data-testid="statistics-filter-clear"
+          onClick={() => set(NO_FILTER)}
+        >
           Clear filters
         </Button>
       </div>
@@ -291,7 +296,7 @@ function SummaryView() {
       )}
       {data && (
         <section aria-label="Accounts" className="space-y-2">
-          <h3 className="font-semibold">Accounts</h3>
+          <h3 className="text-base font-semibold">Accounts</h3>
           {data.accounts.length === 0 && (
             <p className="text-muted-foreground text-sm">No account figures yet.</p>
           )}
@@ -319,7 +324,7 @@ export function StatisticsPage() {
   const [view, setView] = useState<View>('summary');
   return (
     <section aria-labelledby="statistics-heading" className="space-y-4">
-      <h2 id="statistics-heading" className="text-lg font-semibold">
+      <h2 id="statistics-heading" className="text-2xl font-semibold tracking-tight">
         Statistics
       </h2>
       <div role="group" aria-label="View" className="flex flex-wrap gap-2">

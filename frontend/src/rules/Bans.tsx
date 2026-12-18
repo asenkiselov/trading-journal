@@ -38,7 +38,7 @@ export function Bans({ bans, onSaved }: { bans: Ban[]; onSaved: (state: RulesSta
 
   return (
     <section aria-labelledby="limits-bans-heading" className="space-y-3 text-sm">
-      <h3 id="limits-bans-heading" className="font-semibold">
+      <h3 id="limits-bans-heading" className="text-base font-semibold">
         Banned tickers
       </h3>
       <form onSubmit={add} className="grid items-end gap-2 sm:grid-cols-2 lg:grid-cols-5">

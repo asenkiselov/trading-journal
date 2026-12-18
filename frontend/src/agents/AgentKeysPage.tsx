@@ -42,7 +42,11 @@ function Revoke({ row, onDone }: { row: AgentKey; onDone: () => Promise<unknown>
         >
           Revoke for good
         </Button>
-        <Button data-testid="agent-key-revoke-cancel" onClick={() => setAsking(false)}>
+        <Button
+          variant="secondary"
+          data-testid="agent-key-revoke-cancel"
+          onClick={() => setAsking(false)}
+        >
           Keep it
         </Button>
       </div>
@@ -80,7 +84,7 @@ function AgentKeys() {
 
   return (
     <section aria-labelledby="agent-keys-heading" className="space-y-3 text-sm">
-      <h2 id="agent-keys-heading" className="text-lg font-semibold">
+      <h2 id="agent-keys-heading" className="text-2xl font-semibold tracking-tight">
         Agent keys
       </h2>
       <p className="text-muted-foreground">

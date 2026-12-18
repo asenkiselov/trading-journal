@@ -66,7 +66,7 @@ export function Sectors({
   const names = [...new Set(sectors.flatMap((s) => s.sector ?? []))].sort();
   return (
     <section aria-labelledby="limits-sectors-heading" className="space-y-3 text-sm">
-      <h3 id="limits-sectors-heading" className="font-semibold">
+      <h3 id="limits-sectors-heading" className="text-base font-semibold">
         Sectors
       </h3>
       <datalist id="limits-sector-names">

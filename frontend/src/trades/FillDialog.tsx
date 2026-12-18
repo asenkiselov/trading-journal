@@ -297,7 +297,13 @@ export function FillDialog({
             </div>
           )}
           <div className="flex justify-end gap-2">
-            <Button type="button" data-testid="fill-cancel" disabled={sending} onClick={onClose}>
+            <Button
+              variant="secondary"
+              type="button"
+              data-testid="fill-cancel"
+              disabled={sending}
+              onClick={onClose}
+            >
               Cancel
             </Button>
             <Button

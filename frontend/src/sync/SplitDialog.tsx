@@ -253,7 +253,13 @@ export function SplitDialog({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button type="button" data-testid="split-cancel" disabled={sending} onClick={onClose}>
+          <Button
+            variant="secondary"
+            type="button"
+            data-testid="split-cancel"
+            disabled={sending}
+            onClick={onClose}
+          >
             Cancel
           </Button>
           <Button type="submit" data-testid="split-save" disabled={sending || !found?.fills.length}>

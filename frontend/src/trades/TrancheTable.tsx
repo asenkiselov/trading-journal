@@ -132,7 +132,7 @@ export function TrancheTable({
         const name = trancheName(index);
         return (
           <Card key={tranche.key} data-testid="tranche-card" className="p-4">
-            <h3 className="font-semibold">{name}</h3>
+            <h3 className="text-base font-semibold">{name}</h3>
             <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 text-sm md:grid-cols-4">
               {[
                 ['Shares', tranche.quantity],

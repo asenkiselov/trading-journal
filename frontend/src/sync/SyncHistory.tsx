@@ -18,7 +18,7 @@ export function SyncHistory() {
 
   return (
     <Card data-testid="sync-history" className="space-y-2 p-4 text-sm">
-      <h3 className="font-semibold">Sync history</h3>
+      <h3 className="text-base font-semibold">Sync history</h3>
       {error && (
         <p role="alert" className="text-destructive">
           {error}
@@ -71,12 +71,20 @@ export function SyncHistory() {
       )}
       <div className="flex gap-2">
         {page > 1 && (
-          <Button data-testid="sync-history-newer" onClick={() => setPage(page - 1)}>
+          <Button
+            variant="secondary"
+            data-testid="sync-history-newer"
+            onClick={() => setPage(page - 1)}
+          >
             Newer
           </Button>
         )}
         {data?.next && (
-          <Button data-testid="sync-history-more" onClick={() => setPage(data.next!)}>
+          <Button
+            variant="secondary"
+            data-testid="sync-history-more"
+            onClick={() => setPage(data.next!)}
+          >
             Older
           </Button>
         )}
