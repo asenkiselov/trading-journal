@@ -52,7 +52,13 @@ export function VoidDialog({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button type="button" data-testid="void-cancel" disabled={sending} onClick={onClose}>
+          <Button
+            variant="secondary"
+            type="button"
+            data-testid="void-cancel"
+            disabled={sending}
+            onClick={onClose}
+          >
             Cancel
           </Button>
           <Button type="submit" data-testid="void-save" disabled={sending}>

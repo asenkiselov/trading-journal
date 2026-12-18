@@ -54,7 +54,7 @@ export function TradeList({ filters }: { filters: Filters }) {
   return (
     <section aria-labelledby="trades-heading">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 id="trades-heading" className="text-lg font-semibold">
+        <h2 id="trades-heading" className="text-2xl font-semibold tracking-tight">
           Trades
         </h2>
         <div className="flex gap-2">
@@ -221,7 +221,7 @@ function Trades({ items }: { items: TradeSummary[] }) {
 function NotScored({ fills }: { fills: FillView[] }) {
   return (
     <div data-testid="trade-unscored" className="mt-6">
-      <h3 className="mb-2 font-semibold">Not scored</h3>
+      <h3 className="mb-2 text-base font-semibold">Not scored</h3>
       <p className="text-muted-foreground mb-2 text-sm">
         Only stocks and ETFs in US dollars are scored. These executions are kept.
       </p>

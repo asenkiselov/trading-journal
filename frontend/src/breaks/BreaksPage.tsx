@@ -25,7 +25,7 @@ export function BreaksPage() {
 
   return (
     <section aria-labelledby="breaks-heading" className="space-y-4">
-      <h2 id="breaks-heading" className="text-lg font-semibold">
+      <h2 id="breaks-heading" className="text-2xl font-semibold tracking-tight">
         Broken rules
       </h2>
       {error && (
@@ -89,7 +89,7 @@ function Unknown({ unknown }: { unknown: BreakList['unknown'] }) {
   if (unknown.length === 0) return null;
   return (
     <Card data-testid="breaks-unknown" className="p-4 text-sm">
-      <h3 className="mb-1 font-semibold">Could not be checked ({unknown.length})</h3>
+      <h3 className="mb-1 text-base font-semibold">Could not be checked ({unknown.length})</h3>
       <p className="text-muted-foreground mb-2">
         Something is missing, so these are not counted as passed. Open the trade to see what.
       </p>

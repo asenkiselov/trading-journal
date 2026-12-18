@@ -87,6 +87,8 @@
 }
 body {
   @apply bg-background text-foreground;
+  /* tick boxes and radio buttons in ink, not the browser's blue */
+  accent-color: var(--accent);
   /* figures line up in columns everywhere */
   font-variant-numeric: tabular-nums;
 }

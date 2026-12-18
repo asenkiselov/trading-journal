@@ -25,7 +25,7 @@ export function Dialog({
   return (
     <Radix.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Radix.Portal>
-        <Radix.Overlay className="fixed inset-0 bg-black/50" />
+        <Radix.Overlay className="bg-foreground/40 fixed inset-0" />
         <Radix.Content
           data-testid={testId}
           aria-describedby={undefined}
@@ -34,11 +34,11 @@ export function Dialog({
             opener?.focus();
           }}
           className={cn(
-            'bg-card text-card-foreground fixed top-1/2 left-1/2 max-h-[90vh] w-[min(92vw,26rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border p-6 shadow-lg',
+            'bg-card text-card-foreground fixed top-1/2 left-1/2 max-h-[90vh] w-[min(92vw,26rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md border p-5 shadow-xl',
             wide && 'w-[92vw]',
           )}
         >
-          <Radix.Title className="mb-4 text-lg font-semibold">{title}</Radix.Title>
+          <Radix.Title className="mb-4 text-xl font-semibold tracking-tight">{title}</Radix.Title>
           {children}
         </Radix.Content>
       </Radix.Portal>

@@ -33,7 +33,7 @@ export function LoadFile({ onLoaded }: { onLoaded: () => void }) {
 
   return (
     <Card data-testid="sync-file" className="space-y-2 p-4 text-sm">
-      <h3 className="font-semibold">Load a Flex file</h3>
+      <h3 className="text-base font-semibold">Load a Flex file</h3>
       <p>
         If the IBKR service is not working, download the Flex report as XML from IBKR and load it
         here. It is read exactly as a sync reads it; loading the same file again changes nothing.

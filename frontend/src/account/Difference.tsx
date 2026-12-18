@@ -19,7 +19,7 @@ export function Difference({ found }: { found: Account }) {
       role={wrong ? 'alert' : undefined}
       className={`space-y-2 p-4 text-sm ${wrong ? 'border-destructive' : ''}`}
     >
-      <h3 className="font-semibold">
+      <h3 className="text-base font-semibold">
         {found.matches === true && 'Matches IBKR'}
         {wrong && `Differs from IBKR by ${money(found.difference)} USD`}
         {found.matches === null && 'This cannot be checked against IBKR yet'}

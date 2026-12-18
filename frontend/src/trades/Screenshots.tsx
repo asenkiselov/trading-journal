@@ -102,7 +102,7 @@ export function Screenshots({
 
   return (
     <Card className="space-y-3 p-4">
-      <h3 className="font-semibold">Screenshots</h3>
+      <h3 className="text-base font-semibold">Screenshots</h3>
       {editable && (
         <div className="text-sm">
           <label htmlFor="screenshot-add" className="mb-1 block">
@@ -183,7 +183,11 @@ export function Screenshots({
         >
           <img src={source(shots[viewed])} alt={name(viewed)} className="mx-auto max-w-full" />
           <div className="mt-3 flex justify-end">
-            <Button data-testid="screenshot-close" onClick={() => setViewing(null)}>
+            <Button
+              variant="secondary"
+              data-testid="screenshot-close"
+              onClick={() => setViewing(null)}
+            >
               Close
             </Button>
           </div>
@@ -232,7 +236,12 @@ function RemoveDialog({
         </p>
       )}
       <div className="flex justify-end gap-2">
-        <Button data-testid="screenshot-delete-cancel" disabled={sending} onClick={onClose}>
+        <Button
+          variant="secondary"
+          data-testid="screenshot-delete-cancel"
+          disabled={sending}
+          onClick={onClose}
+        >
           Cancel
         </Button>
         <Button

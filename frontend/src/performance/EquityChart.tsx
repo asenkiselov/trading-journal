@@ -214,7 +214,7 @@ function AccountCurve({ account }: { account: EquityAccount }) {
   const deepest = account.deepest;
   return (
     <section aria-label={`Equity of ${nameOf(account)}`} className="space-y-2">
-      <h3 className="font-semibold">{nameOf(account)}</h3>
+      <h3 className="text-base font-semibold">{nameOf(account)}</h3>
       {account.points.length === 0 && account.brokenOn && (
         <p data-testid="equity-broken" className="text-warn text-sm">
           From {account.brokenOn}, the first day, the account's figures do not fit together, so

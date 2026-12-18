@@ -10,7 +10,7 @@ export function ImportReport({ report }: { report: Report }) {
   const different = report.trades.filter((t) => t.reasons.length > 0);
   return (
     <Card data-testid="import-report" className="space-y-3 p-4 text-sm">
-      <h3 className="font-semibold">Report</h3>
+      <h3 className="text-base font-semibold">Report</h3>
       <p>
         {counts.matched} {counts.matched === 1 ? 'row' : 'rows'} matched
         {report.matchedAutomatically &&

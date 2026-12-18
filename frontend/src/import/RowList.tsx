@@ -167,7 +167,7 @@ export function RowList({
       )}
       {unmatched.length > 0 && (
         <Card data-testid="import-unmatched" className="p-4 text-sm">
-          <h3 className="mb-2 font-semibold">Rows to decide about: {unmatched.length}</h3>
+          <h3 className="mb-2 text-base font-semibold">Rows to decide about: {unmatched.length}</h3>
           <ul className="space-y-3">
             {unmatched.map((row) => (
               <OpenRow key={row.id} row={row} data={data} decide={decide} sending={sending} />
@@ -191,7 +191,7 @@ export function RowList({
       )}
       {unreadable.length > 0 && (
         <Card data-testid="import-unreadable" className="p-4 text-sm">
-          <h3 className="mb-2 font-semibold">Rows that cannot be read</h3>
+          <h3 className="mb-2 text-base font-semibold">Rows that cannot be read</h3>
           <p className="mb-2">Fix them in the workbook and upload it again.</p>
           <ul className="list-disc pl-5">
             {unreadable.map((row) => (
@@ -204,7 +204,7 @@ export function RowList({
       )}
       {settled.length > 0 && (
         <Card data-testid="import-decided" className="p-4 text-sm">
-          <h3 className="mb-2 font-semibold">Your decisions</h3>
+          <h3 className="mb-2 text-base font-semibold">Your decisions</h3>
           <ul className="space-y-2">
             {settled.map((row) => (
               <li key={row.id} className="flex flex-wrap items-center gap-2">

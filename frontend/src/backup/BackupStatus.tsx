@@ -14,7 +14,7 @@ export function BackupStatus() {
   if (!data?.enabled) return null;
   return (
     <Card data-testid="sync-backup" className="p-4 text-sm">
-      <h3 className="mb-1 font-semibold">Backup</h3>
+      <h3 className="mb-1 text-base font-semibold">Backup</h3>
       <p>
         {data.lastSuccess
           ? `Last good backup: ${easternTime(data.lastSuccess)}, ${((data.lastSize ?? 0) / 1e6).toFixed(1)} MB.`

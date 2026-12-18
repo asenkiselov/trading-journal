@@ -106,7 +106,7 @@ export function TradeDetail({ id, queue = false }: { id: string; queue?: boolean
     <section className="space-y-4" aria-labelledby="trade-heading">
       <Back />
       {queue && <ReviewQueue current={data.id} changed={data} />}
-      <h2 id="trade-heading" className="text-lg font-semibold">
+      <h2 id="trade-heading" className="text-2xl font-semibold tracking-tight">
         {data.symbol} <SideLabel direction={data.direction} /> <ResultLabel trade={data} />
         {data.needsReview && (
           <Badge tone="open" className="ml-2">
@@ -150,7 +150,7 @@ export function TradeDetail({ id, queue = false }: { id: string; queue?: boolean
       <ReviewPanel trade={data} stale={stale} onSaved={set} />
       <Screenshots trade={data} stale={stale} reload={reload} />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">Executions</h3>
+        <h3 className="text-base font-semibold">Executions</h3>
         {editable && (
           <div className="flex gap-2">
             <Button

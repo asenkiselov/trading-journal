@@ -36,7 +36,7 @@ export function GroupTable({
   const heading = useId();
   return (
     <section aria-labelledby={heading} className="space-y-2">
-      <h3 id={heading} className="font-semibold">
+      <h3 id={heading} className="text-base font-semibold">
         {title}
       </h3>
       {children}

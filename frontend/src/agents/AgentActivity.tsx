@@ -52,7 +52,7 @@ export function AgentActivity() {
   };
   return (
     <section aria-labelledby="agent-activity-heading" className="space-y-3 text-sm">
-      <h2 id="agent-activity-heading" className="text-lg font-semibold">
+      <h2 id="agent-activity-heading" className="text-base font-semibold">
         Activity
       </h2>
       <p className="text-muted-foreground">
@@ -119,12 +119,20 @@ export function AgentActivity() {
       )}
       <div className="flex gap-2">
         {page > 1 && (
-          <Button data-testid="agent-activity-newer" onClick={() => setPage(page - 1)}>
+          <Button
+            variant="secondary"
+            data-testid="agent-activity-newer"
+            onClick={() => setPage(page - 1)}
+          >
             Newer
           </Button>
         )}
         {data?.next && (
-          <Button data-testid="agent-activity-more" onClick={() => setPage(data.next!)}>
+          <Button
+            variant="secondary"
+            data-testid="agent-activity-more"
+            onClick={() => setPage(data.next!)}
+          >
             Older
           </Button>
         )}

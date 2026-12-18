@@ -132,7 +132,12 @@ function Reason({ item, onSaved }: Props) {
           Save reason
         </Button>
         {item.state === 'explained' && (
-          <Button data-testid="break-keep" type="button" onClick={() => setTyped(null)}>
+          <Button
+            variant="secondary"
+            data-testid="break-keep"
+            type="button"
+            onClick={() => setTyped(null)}
+          >
             Keep as it was
           </Button>
         )}

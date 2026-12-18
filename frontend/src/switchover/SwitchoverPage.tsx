@@ -27,7 +27,7 @@ const LEFT: [keyof LeftOut, string][] = [
 function Checks({ items }: { items: Readiness[] }) {
   return (
     <Card className="space-y-2 p-4 text-sm">
-      <h3 className="font-semibold">Ready to retire the workbook?</h3>
+      <h3 className="text-base font-semibold">Ready to retire the workbook?</h3>
       <p className="text-muted-foreground">
         These inform the decision; nothing is blocked by them.
       </p>
@@ -89,7 +89,7 @@ function Months({ data }: { data: Check }) {
   const rows = [...(data.months ?? []), { month: 'All', ...data.overall! }];
   return (
     <Card className="space-y-2 p-4 text-sm">
-      <h3 className="font-semibold">Month by month</h3>
+      <h3 className="text-base font-semibold">Month by month</h3>
       <p className="text-muted-foreground">
         The workbook's rows by the month of their final date against the app's closed trades by exit
         month. Trades and wins / losses are shown workbook / app.
@@ -211,7 +211,7 @@ function Accept({ data, onDone }: { data: Check; onDone: () => void }) {
 
   return (
     <Card data-testid="switchover-accept" className="space-y-2 p-4 text-sm">
-      <h3 className="font-semibold">Accept the check</h3>
+      <h3 className="text-base font-semibold">Accept the check</h3>
       {data.acceptance && <Accepted acceptance={data.acceptance} />}
       <p>
         Accepting records that you understand the differences: workbook{' '}
@@ -247,7 +247,7 @@ export function SwitchoverPage() {
   const { data, error, reload } = useLoad<Check>('/api/import/check');
   return (
     <section className="space-y-4">
-      <h2 className="text-lg font-semibold">Switch-over</h2>
+      <h2 className="text-2xl font-semibold tracking-tight">Switch-over</h2>
       {error && <p role="alert">{error}</p>}
       {data && (
         <>

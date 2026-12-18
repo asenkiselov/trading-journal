@@ -26,7 +26,7 @@ export function ReviewPanel(props: Props) {
   const { trade } = props;
   return (
     <Card data-testid="review-voided" className="p-4 text-sm">
-      <h3 className="mb-1 font-semibold">Review</h3>
+      <h3 className="mb-1 text-base font-semibold">Review</h3>
       <p>Exit reason: {shown(trade.exitReason)}</p>
       <p>Mistakes: {shown(trade.mistakeTags.join(', '))}</p>
       {trade.lesson && <p className="whitespace-pre-wrap">Lesson: {trade.lesson}</p>}
@@ -80,7 +80,7 @@ function ReviewForm({ trade, stale, onSaved }: Props) {
   return (
     <Card className="p-4">
       <form onSubmit={submit} className="space-y-4" aria-labelledby="review-heading">
-        <h3 id="review-heading" className="font-semibold">
+        <h3 id="review-heading" className="text-base font-semibold">
           Review
         </h3>
         {trade.changedSinceReview && (

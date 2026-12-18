@@ -99,7 +99,12 @@ export function CashModal({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button type="button" data-testid="account-cash-cancel" onClick={onClose}>
+          <Button
+            variant="secondary"
+            type="button"
+            data-testid="account-cash-cancel"
+            onClick={onClose}
+          >
             Cancel
           </Button>
           <Button type="submit" data-testid="account-cash-save" disabled={sending}>

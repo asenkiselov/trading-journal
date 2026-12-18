@@ -72,7 +72,7 @@ export function WatchlistPage() {
   return (
     <section aria-labelledby="watchlist-heading" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="watchlist-heading" className="text-lg font-semibold">
+        <h2 id="watchlist-heading" className="text-2xl font-semibold tracking-tight">
           Watchlist
         </h2>
         <Button

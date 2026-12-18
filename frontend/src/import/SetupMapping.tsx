@@ -32,7 +32,7 @@ export function SetupMapping({
 
   return (
     <Card data-testid="import-setups" className="space-y-2 p-4 text-sm">
-      <h3 className="font-semibold">Setup names</h3>
+      <h3 className="text-base font-semibold">Setup names</h3>
       {error && (
         <p role="alert" data-testid="import-setups-error" className="text-destructive">
           {error}

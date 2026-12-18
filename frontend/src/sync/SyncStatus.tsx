@@ -18,7 +18,7 @@ import { SyncNow } from './SyncNow';
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <Card data-testid={`sync-${id}`} className="p-4 text-sm">
-      <h3 className="mb-1 font-semibold">{title}</h3>
+      <h3 className="mb-1 text-base font-semibold">{title}</h3>
       {children}
     </Card>
   );
@@ -48,7 +48,7 @@ export function SyncStatus() {
   return (
     <section aria-labelledby="sync-heading" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="sync-heading" className="text-lg font-semibold">
+        <h2 id="sync-heading" className="text-2xl font-semibold tracking-tight">
           Sync
         </h2>
         <div className="flex items-center gap-2">

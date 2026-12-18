@@ -43,7 +43,7 @@ export function PlansPage() {
   return (
     <section aria-labelledby="plans-heading" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="plans-heading" className="text-lg font-semibold">
+        <h2 id="plans-heading" className="text-2xl font-semibold tracking-tight">
           Plans
         </h2>
         <div className="flex items-center gap-2">

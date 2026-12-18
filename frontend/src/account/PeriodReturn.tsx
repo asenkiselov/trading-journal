@@ -64,7 +64,7 @@ export function PeriodReturn({
 
   return (
     <Card data-testid="period-return" className="space-y-2 p-4 text-sm">
-      <h3 className="font-semibold">Return of a period</h3>
+      <h3 className="text-base font-semibold">Return of a period</h3>
       <label className="block">
         Period
         <Select value={kind} onChange={(event) => setKind(event.target.value as Kind)}>
