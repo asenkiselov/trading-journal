@@ -36,6 +36,8 @@ CHECKED = {
     ("POST", "/api/trades/{trade_id}/merge"),
     ("POST", "/api/tranches/{tranche_id}/split"),
     ("POST", "/api/trades/{trade_id}/grouping/reset"),
+    ("POST", "/api/sync/file"),
+    ("POST", "/api/splits"),
     ("POST", "/api/plans/{plan_id}/accept"),
     ("PUT", "/api/trades/{trade_id}/plan"),
     ("POST", "/api/trades/{trade_id}/plan/confirm-stop"),
@@ -44,6 +46,7 @@ CHECKED = {
 }
 # a reason changes no result; what the others change is not read by any check
 NOT_READ = {
+    ("POST", "/api/splits/preview"),  # a preview changes nothing
     ("POST", "/api/analyses"),  # research is read by people and agents, not by the rules
     ("POST", "/api/analyses/{analysis_id}/share"),
     ("POST", "/api/analyses/{analysis_id}/unshare"),
@@ -326,3 +329,30 @@ def test_merging_and_undoing_entries(api, past_limits, current):
     assert current() == {("AAA", "stopDistance")}
     ok(api.post(f"/api/trades/{trade['id']}/grouping/reset"))
     assert current() == set()
+
+
+def test_a_loaded_flex_file_checks_the_rules(api, connection, past_limits, current):
+    """Phase 10db: a downloaded file is checked as a sync is (SYNC-P1-001)."""
+    past_limits(positionSize="1")
+    raw = synced(trade("e1", "BUY", 10, 50))
+    sent = api.post("/api/sync/file", content=raw, headers={"content-type": "application/xml"})
+    assert sent.status_code == 201, sent.text
+    assert current() == {("AAA", "noStop"), ("AAA", "positionSize")}
+
+
+def test_a_stock_split_checks_the_rules(api, db, ann):
+    """Phase 10db: confirming a split changes fills, so the rules are checked again."""
+    from app.rules.models import BreakCheck
+
+    ok(api.post("/api/fills", json=body("buy", 10, 50, day=4)))
+    db.expire_all()
+    before = db.get(BreakCheck, ann.id).checked_at
+    split = {"broker": "test", "account": "A1", "symbol": "AAA", "day": "2024-03-10",
+             "newShares": 2, "oldShares": 1}  # fmt: skip
+    ok(api.post("/api/splits/preview", json=split))
+    db.expire_all()
+    assert db.get(BreakCheck, ann.id).checked_at == before  # a preview checks nothing
+    listed = [f["fillId"] for f in ok(api.post("/api/splits/preview", json=split))["fills"]]
+    ok(api.post("/api/splits", json=split | {"fillIds": listed}))
+    db.expire_all()
+    assert db.get(BreakCheck, ann.id).checked_at > before

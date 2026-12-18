@@ -47,7 +47,8 @@ def tick(engine, settings, connector=None, starting=False):
         for connection in db.scalars(select(ConnectionRow)):
             runs = db.scalars(
                 select(SyncRun)
-                .where(SyncRun.connection_id == connection.id)
+                # a loaded file is not one of the service's syncs (SYNC-P1-001)
+                .where(SyncRun.connection_id == connection.id, SyncRun.source == "service")
                 .order_by(SyncRun.started_at.desc())
                 .limit(50)
             ).all()

@@ -51,6 +51,8 @@ class SyncRun(Base):
     skipped: Mapped[list | None] = mapped_column(JSON(none_as_null=True))
     error: Mapped[str | None] = mapped_column(String(500))
     auth_failed: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # "service" (IBKR's web service) or "file" (a downloaded Flex file, SYNC-P1-001)
+    source: Mapped[str] = mapped_column(String(8), default="service", server_default="service")
 
 
 class SyncChange(Base):

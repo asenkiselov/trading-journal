@@ -8,18 +8,12 @@ import { money } from '@/money';
 import { VoidDialog } from '@/trades/VoidDialog';
 import type { Status } from '@/types';
 import { useLoad } from '@/useLoad';
+import { countsText } from './counts';
+import { LoadFile } from './LoadFile';
 import { needsLook } from './needsLook';
+import { SplitDialog } from './SplitDialog';
+import { SyncHistory } from './SyncHistory';
 import { SyncNow } from './SyncNow';
-
-const COUNTS: Record<string, string> = {
-  newFills: 'new executions',
-  changedFills: 'changed executions',
-  cancelledFills: 'cancelled executions',
-  restoredFills: 'restored executions',
-  cashItems: 'cash items',
-  removedCash: 'removed cash items',
-  borrowFees: 'borrow fees',
-};
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -46,7 +40,10 @@ export function SyncStatus() {
   const { data, error, reload } = useLoad<Status>('/api/sync/status');
   const [voiding, setVoiding] = useState<Duplicate | null>(null);
   const warnings = data?.warnings;
-  const counted = Object.entries(data?.counts ?? {}).filter(([, count]) => count);
+  // a loaded file adds a run: the history is read again
+  const [loads, setLoads] = useState(0);
+  const [splitting, setSplitting] = useState(false);
+  const said = countsText(data?.counts ?? null);
 
   return (
     <section aria-labelledby="sync-heading" className="space-y-3">
@@ -54,7 +51,12 @@ export function SyncStatus() {
         <h2 id="sync-heading" className="text-lg font-semibold">
           Sync
         </h2>
-        {data?.connected && <SyncNow onDone={reload} />}
+        <div className="flex items-center gap-2">
+          <Button data-testid="sync-split" onClick={() => setSplitting(true)}>
+            Stock split
+          </Button>
+          {data?.connected && <SyncNow onDone={reload} />}
+        </div>
       </div>
       {error && (
         <p role="alert" data-testid="sync-error" className="text-destructive">
@@ -81,11 +83,7 @@ export function SyncStatus() {
               <p>
                 Covers {data.periodFrom} to {data.periodTo}.
               </p>
-              <p>
-                {counted.length
-                  ? counted.map(([name, count]) => `${count} ${COUNTS[name] ?? name}`).join(', ')
-                  : 'Nothing new.'}
-              </p>
+              <p>{said || 'Nothing new.'}</p>
             </>
           ) : (
             <p>No sync has succeeded yet.</p>
@@ -167,6 +165,18 @@ export function SyncStatus() {
         <Section id="skipped" title="Report lines that were not stored">
           <Lines items={warnings.skipped} line={(line) => line} />
         </Section>
+      )}
+      {data?.connected && (
+        <LoadFile
+          onLoaded={() => {
+            setLoads((n) => n + 1);
+            void reload();
+          }}
+        />
+      )}
+      {data?.connected && <SyncHistory key={loads} />}
+      {splitting && (
+        <SplitDialog open onClose={() => setSplitting(false)} onSubmit={() => void reload()} />
       )}
       <BackupStatus />
       {voiding && (

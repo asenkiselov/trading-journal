@@ -68,7 +68,9 @@ def _start(db, connection):
     mine = select(SyncRun).where(SyncRun.connection_id == connection.id)
     for stale in db.scalars(mine.where(SyncRun.status == "running")):
         stale.status, stale.error = "failed", "The sync was interrupted. Nothing was changed."
-    good = db.scalars(mine.where(SyncRun.status == "ok").order_by(SyncRun.started_at.desc())).all()
+    # a loaded file may cover any period, so only the service's own runs say where to go on
+    service = mine.where(SyncRun.status == "ok", SyncRun.source == "service")
+    good = db.scalars(service.order_by(SyncRun.started_at.desc())).all()
     start = connection.history_start
     loaded = [r.requested_from for r in good if r.requested_from]
     # a history start moved earlier than anything asked for so far means: load it all again
@@ -124,25 +126,30 @@ def _download(settings, connection, connector, start, end, pause):
             pause(BETWEEN_REQUESTS)
 
 
+def load_reports(db, run, broker, reports):
+    """Apply [(report, path, digest)] and fill in the run; the caller commits."""
+    counts, skipped = {}, []
+    for report, path, digest in reports:
+        for name, count in apply(db, run.owner_id, broker, report).items():
+            counts[name] = counts.get(name, 0) + count
+        record_report(db, run.owner_id, broker, report, path, digest)
+        db.flush()
+        skipped += report.skipped
+    run.status, run.finished_at = "ok", now()
+    run.period_from = min(r.period_from for r, _, _ in reports)
+    run.period_to = max(r.period_to for r, _, _ in reports)
+    run.counts, run.skipped = counts, sorted(set(skipped)) or None
+
+
 def _locked(engine, settings, connection_id, connector, day, pause):
     with Session(engine) as db:
         connection = db.get(ConnectionRow, connection_id)
         run, start = _start(db, connection)
-        run_id, owner_id = run.id, connection.owner_id
+        run_id = run.id
         try:
             end = max(day or today(), start)
             reports = _download(settings, connection, connector, start, end, pause)
-            counts, skipped = {}, []
-            for report, path, digest in reports:
-                for name, count in apply(db, owner_id, connection.broker, report).items():
-                    counts[name] = counts.get(name, 0) + count
-                record_report(db, owner_id, connection.broker, report, path, digest)
-                db.flush()
-                skipped += report.skipped
-            run.status, run.finished_at = "ok", now()
-            run.period_from = min(r.period_from for r, _, _ in reports)
-            run.period_to = max(r.period_to for r, _, _ in reports)
-            run.counts, run.skipped = counts, sorted(set(skipped)) or None
+            load_reports(db, run, connection.broker, reports)
             db.commit()
             return "ok"
         except Exception as error:
