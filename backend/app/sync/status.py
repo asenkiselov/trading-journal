@@ -101,6 +101,9 @@ def status(db, owner_id, today):
     connection = db.scalar(store.owned(ConnectionRow, owner_id))
     runs = store.owned(SyncRun, owner_id).order_by(SyncRun.started_at.desc())
     last = db.scalar(runs.where(SyncRun.status != "running").limit(1))
+    # a loaded file uses no token: only the service's own runs say whether it was refused
+    service = runs.where(SyncRun.status != "running", SyncRun.source == "service")
+    last_service = db.scalar(service.limit(1))
     good = db.scalar(runs.where(SyncRun.status == "ok").limit(1))
     # a run cut off by a crash has no finish time and is not an answer to anything
     finished = db.scalar(runs.where(SyncRun.finished_at.is_not(None)).limit(1))
@@ -138,6 +141,6 @@ def status(db, owner_id, today):
             "hiddenTrades": _hidden(db, owner_id, journal),
             # what was not stored stays missing, so it stays listed
             "skipped": sorted({line for r in db.scalars(skipped) for line in r.skipped}),
-            "token": _token(connection, last, today),
+            "token": _token(connection, last_service, today),
         },
     }

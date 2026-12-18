@@ -1,9 +1,10 @@
 """Gathers the facts of one owner's journal and runs every check on a trade (RUL-P0-019)."""
 
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
 
 from app.journal import store, views
+from app.journal.grouping import EASTERN
 from app.journal.results import ZERO, assign_borrow_fees
 from app.rules import entry, loss, size
 from app.rules.bans import ticker_key
@@ -82,6 +83,15 @@ def _facts_of(journal, row, borrow, former, merged):
     )
 
 
+def _synced(run):
+    """Up to when a good run shows every fill. A loaded file covers any period, so it counts
+    only up to the end of its last day, US Eastern (SYNC-P1-001)."""
+    if run.source != "file" or run.period_to is None:
+        return run.started_at
+    covered = datetime.combine(run.period_to + timedelta(days=1), time(), EASTERN)
+    return min(run.started_at, covered)
+
+
 def load(db, owner_id):
     """(facts, every trade row by id). Each table is read once."""
     journal = views.Journal(db, owner_id)
@@ -98,6 +108,7 @@ def load(db, owner_id):
         Saved(s.saved_at, Tier.model_validate(getattr(s, s.active)))
         for s in db.scalars(store.owned(LimitSet, owner_id).order_by(LimitSet.seq))
     ]
+    # a loaded file counts only up to the end of its last day (_synced)
     good = store.owned(SyncRun, owner_id).where(SyncRun.status == "ok")
     by_trade = _borrow_by_trade(journal)
     former, renamed = _former_names(db, owner_id)
@@ -111,7 +122,7 @@ def load(db, owner_id):
         sectors={s.symbol: s.sector for s in db.scalars(store.owned(TickerSector, owner_id))},
         limits=LimitHistory(saved),
         bans=list(db.scalars(store.owned(TickerBan, owner_id).order_by(TickerBan.seq))),
-        synced_at=max((run.started_at for run in db.scalars(good)), default=None),
+        synced_at=max((_synced(run) for run in db.scalars(good)), default=None),
     )
     _plans(db, owner_id, facts)
     facts.renames = [

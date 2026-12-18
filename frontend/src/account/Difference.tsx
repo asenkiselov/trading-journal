@@ -1,5 +1,6 @@
 import { Card } from '@/components/ui/card';
 import { money } from '@/money';
+import { Explain } from './Explain';
 import type { Account } from './types';
 
 const PARTS = [
@@ -41,6 +42,7 @@ export function Difference({ found }: { found: Account }) {
             Borrow fees on trades: {money(found.borrow.fees)}; charged by IBKR so far:{' '}
             {money(found.borrow.charged)}. Nothing is adjusted to make the figures agree.
           </p>
+          <Explain broker={found.broker} account={found.account} />
         </>
       )}
       {found.problems.length > 0 && (

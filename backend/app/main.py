@@ -15,6 +15,7 @@ from app.journal import (
     fills_api,
     review_api,
     setups_api,
+    splits_api,
     trades_api,
 )
 from app.ledger import api as ledger_api
@@ -103,6 +104,7 @@ def create_app(settings=None):
     app.include_router(entries_api.router)
     app.include_router(research_api.router)
     app.include_router(performance_api.router)
+    app.include_router(splits_api.router)
 
     @app.get("/api/health")
     def health(response: Response, up: bool = Depends(database_is_up)):

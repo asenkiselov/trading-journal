@@ -1,14 +1,16 @@
 """Set up and start a sync, and read its status. The token never comes through here."""
 
 from datetime import date
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import Field, field_validator
 
 from app.journal import schemas, store
 from app.journal.deps import Db, Owner
 from app.models import now
-from app.sync.models import ConnectionRow
+from app.sync import file
+from app.sync.models import ConnectionRow, SyncRun
 from app.sync.run import today
 from app.sync.status import status
 
@@ -86,3 +88,48 @@ def request_sync(db: Db, owner: Owner):
 def read_status(db: Db, owner: Owner):
     store.lock(db, owner.id, shared=True)
     return status(db, owner.id, today())
+
+
+async def _file(request: Request) -> bytes:
+    """Stops reading as soon as there is too much, whatever length was announced."""
+    content = bytearray()
+    async for chunk in request.stream():
+        content += chunk
+        if len(content) > file.MAX_BYTES:
+            raise HTTPException(413, "A Flex file can be at most 20 MB.")
+    return bytes(content)
+
+
+@router.post("/sync/file", status_code=201)
+def load_file(request: Request, db: Db, owner: Owner, content: Annotated[bytes, Depends(_file)]):
+    """A Flex report downloaded from IBKR, loaded as a sync would load it (SYNC-P1-001)."""
+    connection = _required(db, owner.id)
+    return file.load_file(db, request.app.state.settings, connection, content)
+
+
+PAGE = 50
+
+
+def _run(row):
+    return {
+        "id": str(row.id),
+        "startedAt": row.started_at.isoformat(),
+        "finishedAt": row.finished_at.isoformat() if row.finished_at else None,
+        "source": row.source,
+        "status": row.status,
+        "periodFrom": row.period_from.isoformat() if row.period_from else None,
+        "periodTo": row.period_to.isoformat() if row.period_to else None,
+        "counts": row.counts,
+        "skipped": row.skipped or [],
+        # stored errors are written to repeat no report content
+        "error": row.error,
+    }
+
+
+@router.get("/sync/runs")
+def read_runs(db: Db, owner: Owner, page: Annotated[int, Query(ge=1, le=10_000)] = 1):
+    """Every sync, newest first, 50 a page (SYNC-P1-002)."""
+    store.lock(db, owner.id, shared=True)
+    query = store.owned(SyncRun, owner.id).order_by(SyncRun.started_at.desc(), SyncRun.id)
+    rows = db.scalars(query.offset((page - 1) * PAGE).limit(PAGE + 1)).all()
+    return {"items": [_run(r) for r in rows[:PAGE]], "next": page + 1 if len(rows) > PAGE else None}

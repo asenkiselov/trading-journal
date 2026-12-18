@@ -68,3 +68,19 @@ def test_sync_status_is_readable_and_has_no_token(agent, connection):
     assert answer.status_code == 200
     assert answer.json()["connected"] is True
     assert agent.post("/api/sync").status_code == 202
+
+
+def test_an_agent_cannot_load_a_flex_file(agent, connection):
+    """Phase 10db: only the trader loads a downloaded file (D10db-2)."""
+    sent = agent.post(
+        "/api/sync/file", content=b"<x/>", headers={"content-type": "application/xml"}
+    )
+    assert sent.status_code == 403
+
+
+def test_an_agent_cannot_split_a_stock(agent):
+    """Phase 10db: only the trader adjusts fills for a split (D10db-4)."""
+    split = {"broker": "test", "account": "A1", "symbol": "AAA", "day": "2024-03-10",
+             "newShares": 2, "oldShares": 1}  # fmt: skip
+    assert agent.post("/api/splits", json=split).status_code == 403
+    assert agent.post("/api/splits/preview", json=split).status_code == 403

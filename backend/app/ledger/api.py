@@ -1,21 +1,24 @@
 """The account: cash items, balances and the check against the broker."""
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.exceptions import RequestValidationError
 from pydantic import AfterValidator, StringConstraints, model_validator
 
 from app.journal import store
 from app.journal.deps import Db, Owner, fetch
+from app.journal.grouping import SCORED_TYPES, trade_date
 from app.journal.schemas import Account, Broker, Input, Notes, Number
 from app.journal.views import money, number
-from app.ledger import figures, history, items
-from app.ledger.balance import usd_of
+from app.ledger import explain, figures, history, items, returns
+from app.ledger.balance import ZERO, usd_of
 from app.ledger.models import CashMatch, ManualCash
 from app.models import now
 from app.sync.connector import CURRENCIES
+from app.sync.models import SyncRun
 from app.sync.run import today
 
 router = APIRouter(prefix="/api/account")
@@ -98,6 +101,127 @@ def read_history(broker: Broker, account: Account, db: Db, owner: Owner):
     if not found:
         raise HTTPException(404, "Not found.")
     return {"days": figures.day_by_day(found[0])}
+
+
+def _shown(ratio):
+    """Six places; a tiny loss rounds to 0, not "-0"."""
+    if ratio is None:
+        return None
+    shown = number(ratio, 6)
+    return "0" if shown == "-0" else shown
+
+
+@router.get("/returns")
+def read_period_return(
+    broker: Broker,
+    account: Account,
+    db: Db,
+    owner: Owner,
+    start: Annotated[date, Query(alias="from")],
+    end: Annotated[date, Query(alias="to")],
+):
+    """The time-weighted return of a chosen period (CAP-P1-001; D10db-5)."""
+    if end < start:
+        raise RequestValidationError([{"loc": ("query", "to"), "type": "before_from"}])
+    store.lock(db, owner.id, shared=True)
+    accounts = history.load(db, owner.id)[2]
+    found = [a for a in accounts if (a.broker, a.account) == (broker, account)]
+    if not found:
+        raise HTTPException(404, "Not found.")
+    period = returns.between(found[0].points(), start, end)
+    # money in or out that only the user says makes it approximate, as for the whole return
+    told = any(start <= i.arrived <= end for i in found[0].unconfirmed())
+    return {
+        "from": start.isoformat(),
+        "to": end.isoformat(),
+        "firstDay": period.first and period.first.isoformat(),
+        "lastDay": period.last and period.last.isoformat(),
+        "return": _shown(period.total),
+        "baseDay": period.base and period.base.isoformat(),
+        "approximate": period.approximate or told,
+        "why": period.why,
+    }
+
+
+def _candidates(found):
+    """The items the app counts for an account, each in dollars, to set beside a difference."""
+    book = found.book
+    listed = []
+    for item in book.items:
+        legs = usd_of(item, book.rates)
+        # borrow charged in cash is left out of the balance (the fees on trades count instead)
+        if not legs or item.kind == "borrow":
+            continue
+        worth = sum((u for _, _, u in legs), ZERO)
+        by_hand = ", added by hand" if item.source == "manual" else ""
+        text = f"{item.kind} of {number(item.amount)} {item.currency}{by_hand}"
+        listed.append(explain.Candidate(item.arrived, item.kind, worth, text))
+    for fill in book.fills:
+        # only the executions the balance counts (as ledger.balance does)
+        if fill.commission and not fill.voided and fill.instrument_type in SCORED_TYPES:
+            text = (
+                f"commission of {number(fill.commission)} on {fill.side} "
+                f"{number(fill.quantity)} {fill.symbol}"
+            )
+            day = trade_date(fill.executed_at)
+            listed.append(explain.Candidate(day, "commission", -fill.commission, text))
+    for day, amount in book.borrow:
+        text = f"borrow fee of {number(amount)}"
+        listed.append(explain.Candidate(day, "borrow", -amount, text))
+    return listed
+
+
+@router.get("/explain")
+def read_explanation(broker: Broker, account: Account, db: Db, owner: Owner):
+    """What may make up a difference from IBKR (CAP-P1-002; D10db-6). Changes nothing."""
+    store.lock(db, owner.id, shared=True)
+    accounts = history.load(db, owner.id)[2]
+    found = [a for a in accounts if (a.broker, a.account) == (broker, account)]
+    if not found:
+        raise HTTPException(404, "Not found.")
+    days = [(point.day, difference) for point, _, difference in found[0].days()]
+    said = explain.explain(days, _candidates(found[0]))
+    if said is None:
+        return {
+            "since": None,
+            "change": None,
+            "summary": None,
+            "suggestions": [],
+            "notCounted": [],
+            "skipped": [],
+        }
+    # report lines a sync left out on runs covering that day
+    runs = store.owned(SyncRun, owner.id).where(
+        SyncRun.status == "ok",
+        SyncRun.skipped.is_not(None),
+        SyncRun.period_from <= said.since,
+        SyncRun.period_to >= said.since,
+    )
+    skipped = sorted({line for run in db.scalars(runs) for line in run.skipped})
+    near = lambda day: abs((day - said.since).days) <= explain.WINDOW  # noqa: E731
+    later = found[0].on(said.since + timedelta(days=explain.WINDOW))
+    held = [i for i in later.held_out if near(i.arrived)]
+    return {
+        "since": said.since.isoformat(),
+        "change": None if said.change is None else money(said.change),
+        "summary": said.summary,
+        "suggestions": [
+            {
+                "date": c.day.isoformat(),
+                "kind": c.kind,
+                "amount": money(c.amount),
+                "text": c.text,
+                "close": c.close,
+            }
+            for c in said.suggestions
+        ],
+        "notCounted": [
+            f"{i.kind} of {number(i.amount)} {i.currency} on {i.arrived}: no dollar rate"
+            for i in held
+        ],
+        # a sync run does not say which account a line was for
+        "skipped": skipped,
+    }
 
 
 def _saved(db, owner_id):

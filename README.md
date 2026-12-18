@@ -84,6 +84,24 @@ broker. `reprocess` rebuilds from the stored reports.
 If you type a trade in and the sync brings it too, the Sync screen lists it; void your typed execution
 and its stop moves to the synced one.
 
+- **Load a Flex file**: if the IBKR service is not working, download the Flex report from IBKR as XML
+  (up to 20 MB) and load it on the Sync screen. It is kept, read and applied exactly as a sync's report,
+  and loading the same file again changes nothing. A file for an account the app holds no reports for,
+  or with lines for an account its statements do not name, is refused and changes nothing. A loaded
+  file does not count as one of the service's syncs: the daily sync and a refused-token warning go on
+  as before, and the rules take the file's days as complete only up to its last day.
+- **Sync history**: every sync and loaded file, newest first, 50 a page: when, from where, the result,
+  the days covered, what changed, report lines not stored, and any error.
+- **Stock split**: when IBKR shows other shares than the journal after a split, enter it on the Sync
+  screen as "N new for M old" (1 for 10 for a reverse split) with its day. The preview lists each
+  execution of trades still open at the start of that day, executed before it, with its shares and
+  price before and after; nothing changes until you confirm. Each then gets an ordinary correction
+  (shares x N/M, price x M/N, commission unchanged); the executions themselves stay as received. A
+  trade is adjusted whole or not at all: if one of its executions was already corrected, also belongs
+  to a trade closed before the split, or would not come out exact, none of it is, and the preview says
+  why. Stops are never changed: the preview lists the ones in the old prices for you to move or
+  correct. A correction made afterwards replaces the split's values, so enter it in the new shares.
+
 ## The account
 
 The **Account** screen shows what your account is worth and whether the app agrees with IBKR.
@@ -96,8 +114,10 @@ The **Account** screen shows what your account is worth and whether the app agre
 | Result in dollars | Account value less the money you put in |
 | Difference | The app's value (realized balance, open trades, unpaid dividends and interest, currency changes) against IBKR's |
 
-A difference of more than 1 USD shows a warning with each part. Nothing is adjusted to make the
-figures agree. Likely causes: a cash item that did not sync, a borrow fee IBKR has not charged yet,
+A difference of more than 1 USD shows a warning with each part, the day it began (the first day of
+the latest unbroken run of days over 1 USD) and the items the app counts within three days of it,
+closest in amount to that day's move first. These are only places to look; nothing is adjusted to
+make the figures agree. Likely causes: a cash item that did not sync, a borrow fee IBKR has not charged yet,
 or instruments other than USD stocks and ETFs, which the app does not score.
 
 Cash items come from IBKR. You can add your own; if one looks like a synced item (same type and
@@ -105,6 +125,11 @@ amount, up to 5 days apart), the app asks whether it is the same money. A deposi
 has not reported marks the return as approximate. If the account held money before the first day of
 the history, the result is shown as not available. The app supports accounts whose base currency is
 USD.
+
+**Return of a period**: under each account, pick the month, quarter or year of the last value, or days
+of your choice. The figure is time-weighted from the close of the day before the period to its last
+value, so money put in or taken out does not change it; it is marked approximate only when a day in
+the period could not be placed exactly or holds money you added by hand.
 
 ## Your limits
 
@@ -525,6 +550,8 @@ quantities are sent and returned as text.
 | `GET/POST/PATCH/DELETE /api/exit-reasons`, `/api/mistake-tags` | Your lists for reviews |
 | `GET/PUT /api/connections/ibkr` | Query ID and dates; never the token |
 | `GET /api/account`, `GET /api/account/history` | Balances, return, difference from IBKR, day by day |
+| `GET /api/account/returns?broker=&account=&from=&to=` | Time-weighted return of a period |
+| `GET /api/account/explain?broker=&account=` | Since when the app differs from IBKR, and items that may explain it |
 | `POST/PUT /api/account/cash` | Cash items added by hand; also `.../void` and `.../match` |
 | `GET /api/rules`, `POST /api/rules/limits` | Limits, bans and sectors; save both tiers and which is active |
 | `POST /api/rules/bans`, `POST /api/rules/bans/{id}/end` | Ban a ticker; end the ban early |
@@ -557,6 +584,9 @@ quantities are sent and returned as text.
 | `GET /api/breaks?status=&tradeId=` | Broken rules, how many wait for a reason, and what could not be checked |
 | `PUT /api/breaks/{id}/reason` | Write or reword the reason |
 | `POST /api/sync`, `GET /api/sync/status` | Ask for a sync; see the last one and its warnings |
+| `POST /api/sync/file` | Load a downloaded Flex report (the XML as the body); the trader only |
+| `GET /api/sync/runs?page=` | Every sync and loaded file, newest first |
+| `POST /api/splits/preview`, `POST /api/splits` | A stock split's corrections: preview, then confirm with the `fillIds` shown; the trader only |
 | `GET /api/backup/status` | When the journal was last backed up |
 | `GET /api/import`, `POST /api/import/workbook`, `POST /api/import/apply` | Import the trade log: state and report, upload, apply |
 | `PUT /api/import/setup-map`, `PUT /api/import/rows/{id}` | What a setup name means; link or skip a row |

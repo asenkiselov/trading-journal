@@ -10,6 +10,7 @@ import { CashList } from './CashList';
 import { CashModal } from './CashModal';
 import { Difference } from './Difference';
 import { Figures } from './Figures';
+import { PeriodReturn } from './PeriodReturn';
 import type { AccountState, CashItem, CashValues } from './types';
 
 export function AccountPage() {
@@ -80,9 +81,15 @@ export function AccountPage() {
         </p>
       )}
       {data?.accounts.map((found) => (
-        <div key={`${found.broker}/${found.account}`} className="grid gap-3 lg:grid-cols-2">
+        <div
+          key={`${found.broker}/${found.account}`}
+          data-testid="account-row"
+          data-id={`${found.broker}/${found.account}`}
+          className="grid gap-3 lg:grid-cols-2"
+        >
           <Figures found={found} />
           <Difference found={found} />
+          <PeriodReturn broker={found.broker} account={found.account} today={found.asOf} />
         </div>
       ))}
       {data?.questions.map((question) => (

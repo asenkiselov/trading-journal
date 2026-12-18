@@ -41,6 +41,9 @@ NO_TOOL = {
     "/api/attachments/{attachment_id}": "a picture file, not text",
     "/api/analysis-files/{file_id}": "a research file, not text; listed by name in research",
     "/api/account/history": "cash item history; the balances tool covers what agents use",
+    "/api/account/returns": "a return for days the trader picks on the Account screen",
+    "/api/account/explain": "suggestions for the trader to check by hand on the Account screen",
+    "/api/sync/runs": "sync history; the sync status tool gives the last result",
 }
 
 
