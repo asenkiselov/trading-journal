@@ -386,6 +386,35 @@ Before the app becomes the only record, open **Switch-over**.
 Rows uploaded before the app kept final dates are left out until you upload the workbook again. The
 check is closed to agents.
 
+### Switching your agents to the app
+Agents that used to write the workbook should read and write through the MCP connector instead. Keep
+your own agent instructions (skills or plugins) out of this repository: `/desk-plugins/` is ignored
+for that, and `scripts/check_public.py` refuses it.
+
+1. Set your limits and banned tickers on the **Limits** screen first. Agents treat a limit that is
+   not set as "cannot check", not as a pass.
+2. Check your instructions against the connector:
+
+   ```sh
+   python3 scripts/check_plugins.py desk-plugins
+   ```
+
+   It reports every `journal_*` tool name the connector does not have, and every step still left from
+   the workbook (its sheet, file, columns or recalculation) or from a separate trade-memory record. It
+   prints `ok` and exits 0 when there is none.
+3. Upload all the changed plugins together, so no two records grow apart. Once they are installed,
+   compare the installed copy with yours:
+
+   ```sh
+   python3 scripts/check_plugins.py desk-plugins --synced ~/.claude/plugins/synced/<folder>
+   ```
+
+   A file that differs, or one still only in the installed copy, is reported.
+4. Take a backup (`scripts/backup.sh real now`), then try each agent once on the real copy, and once
+   with the app stopped: it must say the journal is not reachable and not claim it saved anything.
+5. Rename the workbook as an archive and move it out of the folder your agents search. From then on
+   it should not change.
+
 ## Backup and restore
 The real copy makes one encrypted file a day while `scripts/real.sh` runs, and keeps the newest 30.
 The end of a file's name says which journal it is of: a new or emptied journal never removes another's

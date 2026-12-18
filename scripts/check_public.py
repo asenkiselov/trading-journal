@@ -22,6 +22,7 @@ PRIVATE_PATHS = [
     "*-spec.md",
     "phase*.md",
     "claude-global-appbuilding-skills*",
+    "desk-plugins*",
     ".env",
     ".env.*",
     "*.env",

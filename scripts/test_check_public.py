@@ -53,6 +53,8 @@ def test_harmless_content_passes(text):
         "report.pdf",
         "spikes/flex_check/out.xml",
         "claude-global-appbuilding-skills/README.md",
+        "desk-plugins/journal-keeper/skills/journal-keeper/SKILL.md",
+        "desk-plugins/SWITCHOVER.md",
     ],
 )
 def test_private_files_are_reported_even_if_empty(path):
