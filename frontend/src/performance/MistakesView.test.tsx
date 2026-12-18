@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { csvLines, downloads } from '@/test/downloads';
 import { server } from '@/test/server';
 import { group } from './fixtures';
 import { StatisticsPage } from './StatisticsPage';
@@ -8,6 +9,7 @@ import type { Mistakes } from './types';
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 // all figures made up
@@ -72,4 +74,25 @@ test('no breaks and no tags are said in words', async () => {
   open(answer({ byRule: [], byTag: [] }));
   expect((await screen.findByTestId('mistakes-no-breaks')).textContent).toContain('No rule');
   expect(screen.getByTestId('mistakes-no-tags').textContent).toContain('No mistake tags');
+});
+
+test('each mistakes table downloads with the names the screen shows', async () => {
+  const saved = downloads();
+  open(answer());
+  await screen.findAllByTestId('mistakes-row');
+  const buttons = screen.getAllByTestId('mistakes-csv');
+  expect(buttons.map((b) => b.getAttribute('data-id'))).toEqual([
+    'overall',
+    'rule',
+    'tag',
+    'plans',
+  ]);
+  fireEvent.click(buttons[1]);
+  expect(saved[0].name).toMatch(/^mistakes-rule-\d{4}-\d{2}-\d{2}\.csv$/);
+  const [head, row] = await csvLines(saved[0]);
+  expect(head.startsWith('Group,Trades,')).toBe(true);
+  // the rule's name, as in the table, not its key
+  const shown = within(screen.getAllByTestId('mistakes-row')[2]).getAllByRole('cell')[0];
+  expect(row.split(',')[0]).toBe(shown.textContent!.replace('small sample', ''));
+  expect(row.split(',')[0]).not.toBe('noStop');
 });

@@ -2,6 +2,8 @@
 import { type ReactNode, useId } from 'react';
 import { Amount } from '@/Amount';
 import { percent } from '@/format';
+import { CsvButton } from './CsvButton';
+import { groupCsv } from './csv';
 import type { GroupRow } from './types';
 
 const NA = 'n/a';
@@ -20,12 +22,15 @@ export function GroupTable({
   rows,
   rowId,
   name = (row) => row.label,
+  csv,
   children,
 }: {
   title: string;
   rows: GroupRow[];
   rowId: string;
   name?: (row: GroupRow) => string;
+  /** a Download CSV button: its test id, which table (data-id) and the file name */
+  csv?: { testId: string; id: string; name: string };
   children?: ReactNode;
 }) {
   const heading = useId();
@@ -80,6 +85,15 @@ export function GroupTable({
           </tbody>
         </table>
       </div>
+      {csv && (
+        <CsvButton
+          testId={csv.testId}
+          id={csv.id}
+          name={csv.name}
+          what={title}
+          make={() => groupCsv(rows, name)}
+        />
+      )}
     </section>
   );
 }

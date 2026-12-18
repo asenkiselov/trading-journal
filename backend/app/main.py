@@ -5,7 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import auth
-from app.agents import entries_api, keys_api
+from app.agents import activity, activity_api, entries_api, keys_api
 from app.backup import api as backup_api
 from app.bars import api as bars_api
 from app.db import database_is_up, make_engine
@@ -68,9 +68,15 @@ def create_app(settings=None):
     @app.middleware("http")
     async def web_safety(request, call_next):
         if _cross_site_write(request, allowed_origins):
-            response = JSONResponse({"detail": "Request from another site refused."}, 403)
+            refused = JSONResponse({"detail": "Request from another site refused."}, 403)
+            response = await activity.record(request, refused)
         else:
-            response = await call_next(request)
+            try:
+                answered = await call_next(request)
+            except Exception:
+                await activity.failed(request)
+                raise
+            response = await activity.record(request, answered)
         if request.url.path.startswith("/api"):
             response.headers["Cache-Control"] = "no-store"
         # a route may set a stricter one, as research files do
@@ -101,6 +107,7 @@ def create_app(settings=None):
     app.include_router(plans_api.router)
     app.include_router(link_api.router)
     app.include_router(keys_api.router)
+    app.include_router(activity_api.router)
     app.include_router(entries_api.router)
     app.include_router(research_api.router)
     app.include_router(performance_api.router)

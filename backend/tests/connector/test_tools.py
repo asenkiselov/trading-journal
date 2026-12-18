@@ -275,6 +275,17 @@ def test_upload_and_read_back_a_market_update(connector):
     assert one["data"]["versions"][0]["blocks"]["gate"]["status"] == BLOCKS["gate"]["status"]
 
 
+def test_research_can_be_searched_by_words(connector):
+    body = market(markdown="made-up breadth thrust")
+    saved = ok(call(connector, "journal_upload_research", {"upload": body}))
+    found = ok(call(connector, "journal_list_research", {"q": "THRUST breadth"}))
+    assert [i["id"] for i in found["data"]["items"]] == [saved["id"]]
+    none = ok(call(connector, "journal_list_research", {"q": "nowhere"}))
+    assert none["data"]["items"] == []
+    eleven = " ".join(f"w{i}" for i in range(11))
+    assert call(connector, "journal_list_research", {"q": eleven}).is_error
+
+
 def test_sharing_is_only_a_proposal(connector, api):
     saved = ok(
         call(connector, "journal_upload_research", {"upload": market(shareWithEveryone=True)})

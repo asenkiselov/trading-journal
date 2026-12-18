@@ -20,7 +20,12 @@ export function MistakesView() {
       <Provisional state={data?.provisional} />
       {data && (
         <>
-          <GroupTable title="Clean against with a break" rows={data.overall} rowId="mistakes-row">
+          <GroupTable
+            title="Clean against with a break"
+            csv={{ testId: 'mistakes-csv', id: 'overall', name: 'mistakes-overall' }}
+            rows={data.overall}
+            rowId="mistakes-row"
+          >
             <p className="text-muted-foreground text-xs">
               Closed trades with at least one rule break, against those with none. Breaks from
               before you saved any limits do not count.
@@ -37,6 +42,7 @@ export function MistakesView() {
           ) : (
             <GroupTable
               title="By rule broken"
+              csv={{ testId: 'mistakes-csv', id: 'rule', name: 'mistakes-rule' }}
               rows={data.byRule}
               rowId="mistakes-row"
               name={(row) => ruleOf(String(row.key)).broken}
@@ -47,9 +53,19 @@ export function MistakesView() {
               No mistake tags on these trades.
             </p>
           ) : (
-            <GroupTable title="By mistake tag" rows={data.byTag} rowId="mistakes-row" />
+            <GroupTable
+              title="By mistake tag"
+              csv={{ testId: 'mistakes-csv', id: 'tag', name: 'mistakes-tag' }}
+              rows={data.byTag}
+              rowId="mistakes-row"
+            />
           )}
-          <GroupTable title="Planned against unplanned" rows={data.plans} rowId="mistakes-row">
+          <GroupTable
+            title="Planned against unplanned"
+            csv={{ testId: 'mistakes-csv', id: 'plans', name: 'mistakes-plans' }}
+            rows={data.plans}
+            rowId="mistakes-row"
+          >
             <p data-testid="mistakes-plans-note" className="text-muted-foreground text-xs">
               Unplanned: entered with no plan, on a FAIL plan, or less than 24 hours after the plan.
               Planned: linked to a plan, with none of those. Not checked: neither, such as trades

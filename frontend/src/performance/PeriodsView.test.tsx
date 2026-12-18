@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { downloads } from '@/test/downloads';
 import { server } from '@/test/server';
 import { StatisticsPage } from './StatisticsPage';
 import type { MonthRow, Monthly, Weekly } from './types';
@@ -7,6 +8,7 @@ import type { MonthRow, Monthly, Weekly } from './types';
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 // all figures made up
@@ -177,4 +179,55 @@ test('a long history shows the latest weeks first, and all on request', async ()
   fireEvent.click(screen.getByTestId('period-show-all'));
   expect(screen.getAllByTestId('period-row')).toHaveLength(30);
   expect(screen.queryByTestId('period-show-all')).toBeNull();
+});
+
+test('the weekly table downloads as CSV with the figures shown', async () => {
+  server({ ...base, 'GET /api/statistics/weekly': [200, weekly()] });
+  const saved = downloads();
+  render(<StatisticsPage />);
+  fireEvent.click(screen.getByTestId('statistics-view-weekly'));
+  await screen.findAllByTestId('period-row');
+  fireEvent.click(screen.getByTestId('statistics-weekly-csv'));
+  expect(saved).toHaveLength(1);
+  expect(saved[0].name).toMatch(/^weekly-\d{4}-\d{2}-\d{2}\.csv$/);
+  const text = (await saved[0].text).replace('﻿', '');
+  expect(text.split('\r\n').slice(0, 3)).toEqual([
+    'Week of,Trades,Wins,Losses,Break-even,Net P&L,Win rate (%)',
+    '2024-03-11,0,0,0,0,0.00,',
+    '2024-03-04,3,2,1,0,30.00,66.67',
+  ]);
+});
+
+test('the monthly table downloads with its balances', async () => {
+  server({ ...base, 'GET /api/statistics/monthly': [200, monthly()] });
+  const saved = downloads();
+  render(<StatisticsPage />);
+  fireEvent.click(screen.getByTestId('statistics-view-monthly'));
+  await screen.findAllByTestId('period-row');
+  fireEvent.click(screen.getByTestId('statistics-monthly-csv'));
+  expect(saved[0].name).toMatch(/^monthly-\d{4}-\d{2}-\d{2}\.csv$/);
+  const [, row] = (await saved[0].text).replace('﻿', '').split('\r\n');
+  expect(row).toBe(
+    '2024-03,4,2,1,1,30.00,66.67,0.75,3,4,10000.00,1000.00,200.00,30.00,270.40,11100.40',
+  );
+});
+
+test('every week is saved, also those not shown yet, and the link lives through the click', async () => {
+  const many = Array.from({ length: 30 }, (_, i) => ({
+    week: `2024-0${1 + Math.floor(i / 5)}-${String(10 + (i % 5)).padStart(2, '0')}`,
+    trades: 1, wins: 1, losses: 0, breakEven: 0, net: '1.00', winRate: '1',
+  })); // prettier-ignore
+  server({ ...base, 'GET /api/statistics/weekly': [200, weekly({ weeks: many })] });
+  const saved = downloads();
+  render(<StatisticsPage />);
+  fireEvent.click(screen.getByTestId('statistics-view-weekly'));
+  expect(await screen.findAllByTestId('period-row')).toHaveLength(26);
+  fireEvent.click(screen.getByTestId('statistics-weekly-csv'));
+  const text = (await saved[0].text).replace('\uFEFF', '');
+  expect(text.split('\r\n').filter(Boolean)).toHaveLength(31);
+  expect(saved[0].revokedAtClick).toBe(false);
+  expect(saved[0].inPage).toBe(true);
+  // freed a moment later
+  expect(saved.revoked()).toBe(false);
+  await waitFor(() => expect(saved.revoked()).toBe(true), { timeout: 2000 });
 });

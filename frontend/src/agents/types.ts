@@ -38,3 +38,19 @@ export const FIELD_NAMES: Record<EntryField, string> = {
   notes: 'Notes',
   sector: 'Sector',
 };
+
+/** One write an agent sent (API-P1-003): GET /api/agent-activity. */
+export interface ActivityRow {
+  at: string;
+  key: string;
+  method: string;
+  route: string;
+  status: number;
+  recordId: string | null;
+}
+
+export interface ActivityPage {
+  items: ActivityRow[];
+  next: number | null;
+  keys: string[];
+}

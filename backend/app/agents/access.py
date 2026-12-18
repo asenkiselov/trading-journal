@@ -44,6 +44,8 @@ def agent_from(request):
         if not row or row[0].revoked_at is not None:
             raise HTTPException(401, REFUSED)
         agent, user = row
+        # known before the check, so a refused write is logged too (API-P1-003)
+        request.state.acting_key = (agent.owner_id, agent.id, agent.name)
         permissions.check(request.method, request.scope["route"].path)
         current = now()
         if not agent.last_used_at or current - agent.last_used_at > timedelta(minutes=1):

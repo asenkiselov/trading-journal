@@ -82,3 +82,27 @@ class AgentEntry(Base):
     decision: Mapped[str | None] = mapped_column(String(9))  # confirmed, replaced, rejected, stale
     decided_by: Mapped[str | None] = mapped_column(String(64))
     seq: Mapped[int] = _sequence()
+
+
+class AgentAction(Base):
+    """One write an agent key sent, allowed or refused (API-P1-003, D10dc-3).
+
+    The route's pattern, never the filled-in path, its query or body; the key by name, kept when
+    the key is gone. Removed after 400 days.
+    """
+
+    __tablename__ = "agent_actions"
+    __table_args__ = (Index("ix_agent_actions_owner_at", "owner_id", "at"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    key_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agent_keys.id", ondelete="SET NULL")
+    )
+    key_name: Mapped[str] = mapped_column(String(32))
+    method: Mapped[str] = mapped_column(String(16))
+    route: Mapped[str] = mapped_column(String(200))
+    status: Mapped[int]
+    record_id: Mapped[str | None] = mapped_column(String(64))
+    at: Mapped[datetime] = mapped_column(server_default=CLOCK)
+    seq: Mapped[int] = _sequence()

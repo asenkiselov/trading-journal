@@ -8,8 +8,10 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy import func, or_, select
+from sqlalchemy import exists, func, or_, select
+from sqlalchemy.orm import aliased
 
 from app.journal import store
 from app.journal.deps import Actor, Db, Owner, fetch
@@ -208,6 +210,41 @@ def add_analysis(
 Subject = Literal["ticker", "market"]
 
 
+WORDS = 10
+
+
+def _words(q):
+    """The search's words: 1 to 10, else a 422 tied to q."""
+    words = q.split()
+    if not 1 <= len(words) <= WORDS:
+        raise RequestValidationError([{"loc": ("query", "q"), "type": "words"}])
+    return words
+
+
+def _literal(word):
+    """A LIKE pattern finding the word as typed: % and _ are letters here, not wildcards."""
+    return "%" + re.sub(r"([\\%_])", r"\\\1", word) + "%"
+
+
+def _matching(words):
+    """The listed analysis's latest version holds every word in its title or text, case ignored.
+
+    Tied to each analysis the list already picked, so other owners' versions are never read.
+    """
+    latest = aliased(AnalysisVersion)
+    # tied to the outer analysis: without correlate() a subquery inside exists() would read
+    # every analysis and take the highest version number of them all
+    number = (
+        select(func.max(latest.number)).where(latest.analysis_id == Analysis.id).correlate(Analysis)
+    )
+    text = AnalysisVersion.title + " " + AnalysisVersion.markdown
+    return exists().where(
+        AnalysisVersion.analysis_id == Analysis.id,
+        AnalysisVersion.number == number.scalar_subquery(),
+        *(text.ilike(_literal(word), escape="\\") for word in words),
+    )
+
+
 @router.get("/analyses")
 def list_analyses(
     db: Db,
@@ -218,7 +255,9 @@ def list_analyses(
     subject: Subject | None = None,
     period: Literal["daily", "weekly"] | None = None,
     type: Literal["setup", "news", "sentiment", "review", "other", "market"] | None = None,
+    q: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
 ):
+    words = _words(q) if q is not None else None
     store.lock(db, owner.id, shared=True)
     # others' shared updates only in a market list; never by ticker, plan or trade
     market_only = subject == "market" and not (symbol or plan_id or trade_id)
@@ -229,6 +268,8 @@ def list_analyses(
         query = query.where(Analysis.plan_id == plan_id)
     if trade_id:
         query = query.where(Analysis.trade_id == trade_id)
+    if words:
+        query = query.where(_matching(words))
     for column, wanted in (
         (Analysis.subject, subject),
         (Analysis.period, period),

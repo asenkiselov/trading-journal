@@ -2,6 +2,8 @@
  * open and the move 10 trading days after the exit. The server works out every figure. */
 import { DIRECTIONS, percent } from '@/format';
 import { useLoad } from '@/useLoad';
+import { CsvButton } from './CsvButton';
+import { exitCsv } from './csv';
 import { Provisional } from './Provisional';
 import { useSummaryFilter } from './StatisticsPage';
 import type { ExitAverage, ExitFigure, ExitQuality, ExitTrade } from './types';
@@ -113,6 +115,12 @@ export function ExitQualityView() {
               </tbody>
             </table>
           </div>
+          <CsvButton
+            testId="exit-quality-csv"
+            name="exit-quality"
+            what="exit quality by trade"
+            make={() => exitCsv(data.trades)}
+          />
         </>
       )}
     </div>

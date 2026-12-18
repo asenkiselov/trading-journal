@@ -123,9 +123,12 @@ def register(server, api, files_dir):
         subject: Literal["ticker", "market"] | None = None,
         period: Literal["daily", "weekly"] | None = None,
         type: Literal["setup", "news", "sentiment", "review", "other", "market"] | None = None,
+        q: Annotated[str | None, Field(min_length=1, max_length=200)] = None,
     ) -> dict:
         """Research and market updates, newest first: your trader's own, plus market updates
-        other traders chose to share (marked shared, read-only)."""
+        other traders chose to share (marked shared, read-only). q: up to 10 words, each of which
+        must be in the latest version's title or text (case ignored); it combines with the
+        other filters."""
         data = await api.call(
             "GET",
             "/api/analyses",
@@ -136,6 +139,7 @@ def register(server, api, files_dir):
                 "subject": subject,
                 "period": period,
                 "type": type,
+                "q": q,
             },
         )
         return stored(data)

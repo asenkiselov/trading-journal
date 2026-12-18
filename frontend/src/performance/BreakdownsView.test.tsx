@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { csvLines, downloads } from '@/test/downloads';
 import { server } from '@/test/server';
 import { StatisticsPage } from './StatisticsPage';
 import { group } from './fixtures';
@@ -8,6 +9,7 @@ import type { Breakdowns } from './types';
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 // all figures made up
@@ -109,4 +111,22 @@ test('the summary filters apply, a backwards range is held back', async () => {
   });
   expect(await screen.findByTestId('statistics-filter-problem')).toBeTruthy();
   expect(api.calls.some((c) => c.path.includes('from=2024-03-09'))).toBe(false);
+});
+
+test('each breakdown downloads as its own CSV', async () => {
+  const saved = downloads();
+  open({ 'GET /api/statistics/breakdowns': [200, answer()] });
+  await screen.findAllByTestId('breakdown-row');
+  const buttons = screen.getAllByTestId('breakdown-csv');
+  expect(buttons.map((b) => b.getAttribute('data-id'))).toEqual([
+    'setup',
+    'sector',
+    'direction',
+    'weekday',
+    'holding',
+  ]);
+  fireEvent.click(buttons[3]);
+  expect(saved[0].name).toMatch(/^breakdown-weekday-\d{4}-\d{2}-\d{2}\.csv$/);
+  const [, row] = await csvLines(saved[0]);
+  expect(row.startsWith('Monday,12,7,4,63.64,120.50,')).toBe(true);
 });

@@ -232,6 +232,14 @@ direction) and count closed trades only (`GET /api/statistics/breakdowns`, `/mis
   against **not checked**. Breaks from before you saved any limits do not count. While the last rule
   check failed, or trades could not be checked for every rule, the figures are provisional.
 
+**Download CSV** by each table (weekly, monthly, every breakdown and cost-of-mistakes table, exit
+quality) saves it as `weekly-2026-01-31.csv` and so on: the same figures as on the screen, for the
+filters shown, every row the server sent (also those **Show all** still hides). Numbers are plain
+(no thousands commas; a percent as its figure, its heading marked `(%)`; an empty cell for n/a), so a
+spreadsheet reads them as numbers. Text a spreadsheet would run as a formula (starting with `=`, `+`,
+`-`, `@`) is saved with a leading `'`. The file is made in your browser from the table; nothing more
+is sent.
+
 ### Price bars, the S&P 500 line and exit quality
 The app does not fetch prices. An agent reads daily bars from the broker and sends them
 (`journal_list_bars_needed` says which ranges are missing, `journal_upload_bars` sends them; or
@@ -306,6 +314,11 @@ or rules (spec 7).
   confirming anything, voids or deletes. Any new route is closed to agents until it is listed.
 - **Offered values** wait on the From agents screen and on the trade. Nothing counts until you confirm
   it; you can also replace or reject it. If you fill the field first, the offer goes stale.
+- **Activity**, on the Agents screen below the keys: every change an agent sent, also those refused
+  (a revoked key included): when, which key, what in words and the result, newest first, 50 a page,
+  by key if you pick one. It keeps the kind of request only, never what was sent, the key or the
+  ids in the address; for a change that made a record, that record's id. Kept 400 days; reads are
+  not listed.
 
 ```
 curl -H "Authorization: Bearer tj_made-up-key" http://127.0.0.1:8000/api/rules/room
@@ -375,6 +388,9 @@ the plan and each watchlist entry (spec 7, API-P0-006 to 008, 013, 014).
   see it read-only, labelled with your name, never its key, your agents' names, your positions or any
   other research. **Stop sharing** hides it from them at once; new versions of a shared update stay
   shared.
+- **Search**: the box above the research on a ticker and on the Market tab finds analyses whose
+  latest version has every word you type (up to 10, case ignored) in its title or text, within that
+  ticker or that period. Agents search with `journal_list_research` and `q`.
 
 ### The Market tab
 Daily and weekly updates, the newest open. Besides its text, an update can carry `blocks`, drawn as
@@ -574,11 +590,12 @@ quantities are sent and returned as text.
 | `GET /api/bars/needed` | Daily bar ranges still missing, by symbol (SPY for the S&P 500 line) |
 | `POST /api/bars` | Up to 2,000 daily bars; a day sent again replaces its values (agents too) |
 | `GET/POST /api/agent-keys`, `POST /api/agent-keys/{id}/revoke` | Agent keys: list, make (into the Keychain), revoke |
+| `GET /api/agent-activity?keyName=&page=` | You only: what agents sent, allowed or refused, newest first, 50 a page |
 | `POST /api/trades/{id}/agent-entries`, `POST /api/rules/sectors/agent-entries` | Agents only: offer a value for a blank field or sector |
 | `GET /api/agent-entries?state=&tradeId=` | Offered values waiting for you, or decided |
 | `POST /api/agent-entries/{id}/confirm`, `.../replace`, `.../reject` | Decide on an offered value |
 | `POST /api/analyses` | Upload research or a market update (agents too); the same key adds a version |
-| `GET /api/analyses?symbol=&planId=&tradeId=&subject=&period=&type=` | Research and market updates, newest date first |
+| `GET /api/analyses?symbol=&planId=&tradeId=&subject=&period=&type=&q=` | Research and market updates, newest date first; `q`: up to 10 words, each in the latest version's title or text |
 | `GET /api/analyses/{id}`, `GET /api/analysis-files/{id}` | One analysis with every version; one of its files |
 | `POST /api/analyses/{id}/share`, `.../unshare` | You only: show a market update to every user, or stop |
 | `GET /api/breaks?status=&tradeId=` | Broken rules, how many wait for a reason, and what could not be checked |

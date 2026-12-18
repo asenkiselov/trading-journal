@@ -1,6 +1,8 @@
 /** Weekly and monthly views: setup, direction and account filters; every period, newest first. */
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { CsvButton } from './CsvButton';
+import { monthCsv, weekCsv } from './csv';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { money } from '@/money';
@@ -143,7 +145,15 @@ function Weeks({ data }: { data: Weekly }) {
         Weeks run Monday to Sunday; a trade counts in the week it closed.
       </p>
       <WeekTable rows={rows} />
-      {more}
+      <div className="flex flex-wrap gap-2">
+        {more}
+        <CsvButton
+          testId="statistics-weekly-csv"
+          name="weekly"
+          what="the weeks"
+          make={() => weekCsv(data.weeks)}
+        />
+      </div>
     </>
   );
 }
@@ -165,7 +175,15 @@ function Months({ data, several }: { data: Monthly; several: boolean }) {
             : 'No account has values from the broker yet, so there are no balances.'}
       </p>
       <MonthTable rows={rows} balances={Boolean(held)} />
-      {more}
+      <div className="flex flex-wrap gap-2">
+        {more}
+        <CsvButton
+          testId="statistics-monthly-csv"
+          name="monthly"
+          what="the months"
+          make={() => monthCsv(data.months, Boolean(held))}
+        />
+      </div>
       {data.months.map(
         (row) =>
           row.balance?.notYetValued && (
