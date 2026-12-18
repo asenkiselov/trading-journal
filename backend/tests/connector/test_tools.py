@@ -535,3 +535,26 @@ def _days(start, end):
         if is_trading_day(day):
             yield day.isoformat()
         day += timedelta(days=1)
+
+
+def test_ready_plans_through_the_connector(api, connector, db, value):  # noqa: F811
+    """PLAN-P1-002: the agent asks for the ready list the same way."""
+    from datetime import timedelta
+
+    from sqlalchemy import update
+
+    from app.models import now
+    from app.plans.models import Plan
+    from tests.plans.helpers import new_plan
+
+    ready, waiting = new_plan(api)["id"], new_plan(api, symbol="bbb")["id"]
+    db.execute(
+        update(Plan)
+        .where(Plan.id == ready)
+        .values(identified_at=now() - timedelta(days=1, hours=1))
+    )
+    db.commit()
+    shown = ok(call(connector, "journal_list_plans", {"ready": True}))
+    assert shown["notice"] == NOTICE and [p["id"] for p in shown["data"]] == [ready]
+    every = ok(call(connector, "journal_list_plans", {}))
+    assert {p["id"] for p in every["data"]} == {ready, waiting}

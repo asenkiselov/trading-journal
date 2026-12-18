@@ -20,6 +20,7 @@ import { SyncStatus } from './sync/SyncStatus';
 import { StatisticsPage } from './performance/StatisticsPage';
 import { SwitchoverPage } from './switchover/SwitchoverPage';
 import { MarketPage } from './research/MarketPage';
+import { ReviewStart } from './trades/ReviewQueue';
 import { TradeDetail } from './trades/TradeDetail';
 import { TradeList } from './trades/TradeList';
 import { Button } from '@/components/ui/button';
@@ -27,7 +28,12 @@ import { type Theme, useTheme } from './theme';
 
 function Journal() {
   const route = useRoute();
-  const current = route.page === 'trade' ? 'trades' : route.page === 'plan' ? 'plans' : route.page;
+  const current =
+    route.page === 'trade' || route.page === 'review'
+      ? 'trades'
+      : route.page === 'plan'
+        ? 'plans'
+        : route.page;
   return (
     <div className="flex flex-col gap-4 md:flex-row">
       <SideMenu current={current} />
@@ -38,7 +44,10 @@ function Journal() {
             <TradeList filters={route.filters} />
           </>
         )}
-        {route.page === 'trade' && <TradeDetail key={route.id} id={route.id} />}
+        {route.page === 'trade' && (
+          <TradeDetail key={route.id} id={route.id} queue={route.queue === true} />
+        )}
+        {route.page === 'review' && <ReviewStart />}
         {route.page === 'lists' && <Lists />}
         {route.page === 'sync' && <SyncStatus />}
         {route.page === 'import' && <ImportPage />}

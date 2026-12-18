@@ -114,6 +114,18 @@ class Void(Input):
     reason: Reason
 
 
+class Merge(Input):
+    """Entries of one trade to become one (TRD-P1-001)."""
+
+    tranche_ids: Annotated[list[UUID], Field(min_length=2, max_length=50)]
+
+
+class Split(Input):
+    """Opening fills of one entry to move to a new add (TRD-P1-001)."""
+
+    fill_ids: Annotated[list[UUID], Field(max_length=500)]
+
+
 class NewStop(Input):
     price: Positive
     at: When | None = None

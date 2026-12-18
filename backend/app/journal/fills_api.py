@@ -3,11 +3,18 @@
 import uuid
 
 from fastapi import APIRouter, HTTPException
+from sqlalchemy import select
 
 from app.journal import schemas, store, views
 from app.journal.deps import Db, Owner, fetch
 from app.journal.grouping import group, trade_date
-from app.journal.models import FillAdjustment, FillRecord, StopEvent, TrancheRow
+from app.journal.models import (
+    FillAdjustment,
+    FillRecord,
+    GroupingChoice,
+    StopEvent,
+    TrancheRow,
+)
 from app.journal.rebuild import rebuild
 from app.models import now
 from app.rules import carry
@@ -133,8 +140,7 @@ def adjust_fill(fill_id: uuid.UUID, body: schemas.Adjustment, db: Db, owner: Own
 def _hand_over_to_synced_copy(db, owner_id, manual):
     """A fill typed in and then synced: its breaks and stops belong to the synced one."""
     records = {r.id: r for r in db.scalars(store.owned(FillRecord, owner_id))}
-    adjustments = store.adjustments_by_fill(db, owner_id)
-    fills = {i: store.as_fill(r, adjustments.get(i, ())) for i, r in records.items()}
+    fills = store.counted(db, owner_id, records.values())
     found = store.duplicates(records.values(), fills)
     twins = next((copies for m, copies in found if m.id == manual.id), [])
     query = store.in_position(TrancheRow, owner_id, store.position_of(manual))
@@ -153,6 +159,33 @@ def _hand_over_to_synced_copy(db, owner_id, manual):
         event.tranche_id = theirs.id
 
 
+def _hand_over_choice(db, owner, manual):
+    """A voided fill is in no entry, so its merge or split goes with it (D10da-1); a copy the
+    broker reported of the same execution takes it over, unless it has a choice of its own."""
+    query = select(GroupingChoice).where(
+        GroupingChoice.owner_id == owner.id, GroupingChoice.fill_id == manual.id
+    )
+    choice = db.scalars(query).first()
+    if choice is None:
+        return
+    records = {r.id: r for r in db.scalars(store.owned(FillRecord, owner.id))}
+    fills = store.counted(db, owner.id, records.values())
+    found = store.duplicates(records.values(), fills)
+    twins = next((copies for m, copies in found if m.id == manual.id), [])
+    for twin in twins:
+        if fills[twin.id].group_key is None:
+            db.add(
+                GroupingChoice(
+                    owner_id=owner.id,
+                    fill_id=twin.id,
+                    group_key=choice.group_key,
+                    author=choice.author,
+                )
+            )
+    db.delete(choice)
+    db.flush()
+
+
 @router.post("/{fill_id}/void")
 def void_fill(fill_id: uuid.UUID, body: schemas.Void, db: Db, owner: Owner):
     """For a fill typed by mistake or twice; the broker's fills cannot be voided."""
@@ -163,6 +196,7 @@ def void_fill(fill_id: uuid.UUID, body: schemas.Void, db: Db, owner: Owner):
     if record.voided_at:
         raise HTTPException(409, "The fill is already voided.")
     _hand_over_to_synced_copy(db, owner.id, record)
+    _hand_over_choice(db, owner, record)
     record.voided_at, record.void_reason = now(), body.reason
     db.flush()
     rebuild(db, owner.id, *store.position_of(record))

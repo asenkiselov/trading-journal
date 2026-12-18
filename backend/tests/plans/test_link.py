@@ -268,3 +268,49 @@ def test_an_account_needs_its_broker(api, value):
     response = api.post("/api/plans", json=PLAN | {"broker": None})
     assert response.status_code == 422
     assert "together" in response.text
+
+
+# Phase 10da Task 5: the plan against what was done (PLAN-P1-001; D10da-5)
+
+
+def test_the_plan_against_what_was_done(api, db, value):
+    plan = plan_at(api, db, 3)  # entry 50, stop 48, sized from the account
+    planned = api.get(f"/api/plans/{plan}").json()["current"]["shares"]
+    fill_at(api, 2, quantity=10, price="50.5", orderRef="o1")
+    fill_at(api, 1, quantity=5, price="52", orderRef="o2")
+    trade = only_trade(api)
+    entry = detail(api, trade)["tranches"][0]["id"]
+    assert api.post(f"/api/tranches/{entry}/stops", json={"price": "47.5"}).status_code == 201
+    shown = linked(api, trade)["plan"]["againstActual"]
+    assert shown["entry"] == {
+        "planned": "50", "actual": "50.5", "difference": "-0.5", "percent": "-0.01",
+    }  # fmt: skip
+    # 47.5 is 3 below 50.5; the plan's 48 was 2 below 50
+    assert shown["stop"]["actual"] == "47.5" and shown["stop"]["widerBy"] == "1"
+    assert shown["shares"]["actual"] == "10" and shown["shares"]["planned"] == planned
+    assert shown["adds"] == [{"quantity": "5", "avgEntry": "52"}]
+    # the plan shows the same, now that it is linked
+    assert api.get(f"/api/plans/{plan}").json()["againstActual"] == shown
+
+
+def test_no_comparison_without_a_link(api, db, value):
+    plan = plan_at(api, db, 3)
+    assert api.get(f"/api/plans/{plan}").json()["againstActual"] is None
+    fill_at(api, 1, symbol="BBB")
+    assert linked(api, only_trade(api, symbol="BBB"))["plan"] is None
+
+
+def test_an_estimated_stop_is_not_compared(api, db, value):
+    from sqlalchemy import update as change
+
+    from app.journal.models import StopEvent
+
+    plan_at(api, db, 3)
+    fill_at(api, 1, quantity=10, price="50")
+    trade = only_trade(api)
+    entry = detail(api, trade)["tranches"][0]["id"]
+    assert api.post(f"/api/tranches/{entry}/stops", json={"price": "47"}).status_code == 201
+    db.execute(change(StopEvent).values(estimated=True))  # as the import marks a guessed stop
+    db.commit()
+    stop = linked(api, trade)["plan"]["againstActual"]["stop"]
+    assert stop["actual"] is None and "estimate" in stop["why"]

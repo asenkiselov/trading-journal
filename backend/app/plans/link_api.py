@@ -10,7 +10,7 @@ from app.journal.deps import Db, Owner, fetch
 from app.journal.models import StopEvent, TradeRow
 from app.journal.schemas import Input
 from app.journal.trades_api import _check_side, settle_stops
-from app.plans import link
+from app.plans import actual, link
 from app.plans import state as states
 from app.plans.api import _versions, clock, plan_view, version_view
 from app.plans.models import Plan
@@ -45,7 +45,11 @@ def _view(db, owner_id, facts, row, mine):
         found = versions[current.id]
         used = states.version_before(found, first)
         number = found.index(used) + 1
-        plan = plan_view(current, found, at) | {"version": version_view(used, number)}
+        plan = plan_view(current, found, at) | {
+            "version": version_view(used, number),
+            # PLAN-P1-001: the version that covered the trade, against its first entry
+            "againstActual": actual.for_trade(used, mine),
+        }
         if used.setup_id and not (row.setup_id and row.setup_confirmed):
             suggested["setupId"] = str(used.setup_id)
         first_tranche = mine.trade.tranches[0]

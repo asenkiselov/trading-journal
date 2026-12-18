@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import select
 
 from app.backup import restore
-from app.journal.models import Attachment, FillRecord, TradeRow
+from app.journal.models import Attachment, FillRecord, GroupingChoice, TradeRow
 from app.journal.rebuild import rebuild
 from app.storage import LocalStorage
 from app.users import create_user
@@ -58,6 +58,11 @@ def journal(db, settings):
                 source="manual",
             )
         )
+    db.flush()
+    # a merge or split the trader made (0016): the buy joins a chosen entry
+    bought = db.scalar(select(FillRecord).where(FillRecord.side == "buy"))
+    db.add(GroupingChoice(owner_id=ann.id, fill_id=bought.id, group_key="group:made-up",
+                          author="ann"))  # fmt: skip
     db.flush()
     rebuild(db, ann.id, "test", "A1", "AAA")
     trade = db.scalar(select(TradeRow))

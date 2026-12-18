@@ -47,6 +47,8 @@ export const tranche = (over: Partial<Tranche> = {}): Tranche => ({
   stopConfirmed: false,
   estimated: false,
   stops: [],
+  fillIds: ['f1'],
+  entries: [{ fillId: 'f1', quantity: '10' }],
   ...over,
 });
 

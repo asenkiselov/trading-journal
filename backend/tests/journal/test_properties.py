@@ -28,6 +28,8 @@ def fill_lists(draw):
                 draw(price),
                 draw(st.integers(0, 5)),
                 commission=str(draw(commission)),
+                # the trader's grouping choice (TRD-P1-001): none, or one of three keys
+                group_key=draw(st.sampled_from([None, None, "group:a", "group:b", "group:c"])),
                 order=draw(st.sampled_from([None, "o1", "o2"])),
                 number=number + 1,
             )
@@ -147,3 +149,16 @@ def test_property_8_same_fills_same_result(fills, rng: random.Random):
     assert [evaluate(t, stops_for(t), has_setup=True) for t in one] == [
         evaluate(t, stops_for(t), has_setup=True) for t in two
     ]
+
+
+@settings(max_examples=300, deadline=None)
+@given(fill_lists())
+def test_property_choices_move_fills_between_tranches_only(fills):
+    """TRD-P1-001: results recalculate, fills unchanged; trades are the same with or without."""
+    from dataclasses import replace
+
+    plain = [replace(f, group_key=None) for f in fills]
+    chosen, without = group(fills)[0], group(plain)[0]
+    assert [t.fill_ids for t in chosen] == [t.fill_ids for t in without]
+    for a, b in zip(chosen, without, strict=True):
+        assert evaluate(a, {}).net == evaluate(b, {}).net

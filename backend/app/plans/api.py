@@ -15,6 +15,7 @@ from app.journal.deps import Actor, Db, Owner, fetch
 from app.journal.models import Setup
 from app.journal.schemas import Account, Broker, Input, Notes, Positive
 from app.journal.views import money, number
+from app.plans import actual
 from app.plans import state as states
 from app.plans.models import Plan, PlanVersion
 from app.plans.preview import preview
@@ -158,6 +159,7 @@ def plan_view(plan, versions, at):
         "acceptedAt": plan.accepted_at and plan.accepted_at.isoformat(),
         "cancelledAt": plan.cancelled_at and plan.cancelled_at.isoformat(),
         "state": states.state(plan, at),
+        "ready": states.is_ready(plan, at),
         "tradeId": plan.trade_id and str(plan.trade_id),
         "linkKind": plan.link_kind,
         "frozen": states.frozen(plan),
@@ -175,10 +177,20 @@ def _detail(db, owner_id, plan, facts=None):
         facts, (plan.broker, plan.account), plan.symbol, current.entry, current.stop, sizing, at
     )
     return plan_view(plan, versions, at) | {
+        "againstActual": _against(facts, plan, versions),
         "versions": [version_view(v, n) for n, v in reversed(list(enumerate(versions, 1)))],
         "preview": found,
         "ban": ban and _ban(ban),
     }
+
+
+def _against(facts, plan, versions):
+    """PLAN-P1-001: a linked plan against its trade's first entry, as the trade shows it."""
+    mine = next((m for m in facts.trades if plan.trade_id and m.id == plan.trade_id), None)
+    if mine is None:
+        return None
+    used = states.version_before(versions, facts.opened(mine).at)
+    return actual.for_trade(used, mine)
 
 
 class _Sizing:
@@ -218,6 +230,7 @@ def list_plans(
     owner: Owner,
     state: Annotated[Literal[*states.STATES] | None, Query()] = None,
     symbol: Annotated[str | None, Query(max_length=40)] = None,
+    ready: bool = False,
 ):
     store.lock(db, owner.id, shared=True)
     query = store.owned(Plan, owner.id).order_by(Plan.seq.desc())
@@ -226,8 +239,11 @@ def list_plans(
     plans = db.scalars(query).all()
     versions = _versions(db, owner.id, [p.id for p in plans])
     at = clock(db)
+    if ready:
+        # the ready list: oldest ready first (D10da-6)
+        plans = sorted(plans, key=lambda p: (states.ready_at(p), p.seq))
     views = [plan_view(p, versions[p.id], at) for p in plans if p.id in versions]
-    return [v for v in views if state in (None, v["state"])]
+    return [v for v in views if state in (None, v["state"]) and (not ready or v["ready"])]
 
 
 @router.post("/size")

@@ -26,8 +26,14 @@ export const blankPlan = (): PlanValues => ({
 });
 
 export function PlansPage() {
-  const [state, setState] = useState<PlanState | ''>('');
-  const path = state ? `/api/plans?state=${state}` : '/api/plans';
+  // 'ready': open plans whose 24-hour wait is over (PLAN-P1-002)
+  const [state, setState] = useState<PlanState | 'ready' | ''>('');
+  const path =
+    state === 'ready'
+      ? '/api/plans?ready=true'
+      : state
+        ? `/api/plans?state=${state}`
+        : '/api/plans';
   const { data, error: loadError, reload } = useLoad<Plan[]>(path);
   const setups = useLoad<{ items: Setup[] }>('/api/setups').data?.items ?? [];
   const accept = useSubmit();
@@ -45,9 +51,10 @@ export function PlansPage() {
             aria-label="Show plans that are"
             data-testid="plan-filter"
             value={state}
-            onChange={(event) => setState(event.target.value as PlanState | '')}
+            onChange={(event) => setState(event.target.value as PlanState | 'ready' | '')}
           >
             <option value="">All</option>
+            <option value="ready">Ready to enter</option>
             {Object.entries(STATE_NAMES).map(([value, name]) => (
               <option key={value} value={value}>
                 {name}
@@ -118,6 +125,11 @@ export function PlansPage() {
                     </a>
                   ) : (
                     STATE_NAMES[plan.state]
+                  )}
+                  {plan.ready && (
+                    <span data-testid="plan-ready" className="text-gain ml-2 text-xs font-medium">
+                      Ready
+                    </span>
                   )}
                 </td>
                 <td>

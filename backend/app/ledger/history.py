@@ -89,8 +89,7 @@ def load(db, owner_id):
         return accounts[key]
 
     records = db.scalars(store.owned(FillRecord, owner_id)).all()
-    adjustments = store.adjustments_by_fill(db, owner_id)
-    counted = {r.id: store.as_fill(r, adjustments.get(r.id, ())) for r in records}
+    counted = store.counted(db, owner_id, records)
     fills = list(counted.values())
     for manual, _ in store.duplicates(records, counted):
         mine(manual.broker, manual.account).duplicates += 1

@@ -5,7 +5,7 @@ from sqlalchemy import inspect
 
 
 def test_0015_down_and_up(engine, alembic_config):
-    command.downgrade(alembic_config, "-1")
+    command.downgrade(alembic_config, "0014")
     assert "price_bars" not in inspect(engine).get_table_names()
     command.upgrade(alembic_config, "head")
     assert "price_bars" in inspect(engine).get_table_names()

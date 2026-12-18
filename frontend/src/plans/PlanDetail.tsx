@@ -1,4 +1,5 @@
 /** One plan: its versions, which limits it would break now, and what can still be done. */
+import { AgainstActual } from './AgainstActual';
 import { useState } from 'react';
 import { request } from '@/api';
 import { Button } from '@/components/ui/button';
@@ -110,6 +111,11 @@ export function PlanDetailPage({ id }: { id: string }) {
           </>
         )}
       </div>
+      {data.againstActual && (
+        <Card className="p-4">
+          <AgainstActual compared={data.againstActual} />
+        </Card>
+      )}
       <Card className="p-4">
         <h3 className="mb-2 font-semibold">If it were entered now</h3>
         <Preview

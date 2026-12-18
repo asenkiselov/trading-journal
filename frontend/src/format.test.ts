@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { easternTime, toInstant } from './easternTime';
-import { percent, shown } from './format';
+import { addDecimals, percent, shown } from './format';
 
 test('figures are shown as received, and a dash when there is none', () => {
   expect(shown('18.00')).toBe('18.00');
@@ -31,4 +31,11 @@ test('a typed US Eastern time becomes the right instant in winter and summer', (
 
 test('a year that cannot be right is not a time', () => {
   expect(toInstant('0024-03-04T10:00')).toBeNull();
+});
+
+test('decimal sums are exact (TRD-P1-001 previews)', () => {
+  expect(addDecimals(['0.1', '0.2'])).toBe('0.3');
+  expect(addDecimals(['15', '-0.0001'])).toBe('14.9999');
+  expect(addDecimals(['-5', '2'])).toBe('-3');
+  expect(addDecimals([])).toBe('0');
 });

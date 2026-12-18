@@ -223,3 +223,42 @@ def test_a_setup_used_by_a_plan_cannot_be_deleted(api, value):
     response = api.delete(f"/api/setups/{setup['id']}")
     assert response.status_code == 409
     assert "plan" in response.text
+
+
+# Phase 10da Task 6: the ready list (PLAN-P1-002; D10da-6)
+
+
+def saved_ago(api, db, age, **over):
+    made = new_plan(api, **over)
+    db.execute(update(Plan).where(Plan.id == made["id"]).values(identified_at=now() - age))
+    db.commit()
+    return made["id"]
+
+
+def test_ready_once_the_24_hours_have_passed(api, db, value):
+    waiting = saved_ago(api, db, timedelta(hours=23, minutes=59))
+    newer = saved_ago(api, db, timedelta(hours=24, seconds=5))
+    older = saved_ago(api, db, timedelta(hours=30))
+    ready = api.get("/api/plans", params={"ready": "true"}).json()
+    assert [p["id"] for p in ready] == [older, newer]  # oldest ready first
+    every = {p["id"]: p["ready"] for p in api.get("/api/plans").json()}
+    assert every == {waiting: False, newer: True, older: True}
+
+
+def test_never_ready_unless_open(api, db, ann, value):
+    cancelled = saved_ago(api, db, timedelta(hours=30))
+    assert api.post(f"/api/plans/{cancelled}/cancel").status_code == 200
+    expired = saved_ago(api, db, timedelta(days=30))
+    awaiting = saved_ago(api, db, timedelta(hours=30), symbol="bbb")
+    db.execute(update(Plan).where(Plan.id == awaiting).values(author="agent:desk"))
+    linked = saved_ago(api, db, timedelta(hours=30), symbol="ccc")
+    db.commit()
+    add(api, "buy", 10, 50, symbol="CCC", executedAt=now().isoformat())
+    states = {p["id"]: (p["state"], p["ready"]) for p in api.get("/api/plans").json()}
+    assert states == {
+        cancelled: ("cancelled", False),
+        expired: ("expired", False),
+        awaiting: ("awaiting_acceptance", False),
+        linked: ("linked", False),
+    }
+    assert api.get("/api/plans", params={"ready": "true"}).json() == []

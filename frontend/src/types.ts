@@ -76,6 +76,10 @@ export interface Tranche {
   stopConfirmed: boolean;
   estimated: boolean;
   stops: StopEvent[];
+  /** its opening fills, for a merge or split (TRD-P1-001) */
+  fillIds: string[];
+  /** the shares each of those fills put into this entry */
+  entries: { fillId: string; quantity: string }[];
 }
 
 export interface Adjustment {

@@ -56,6 +56,13 @@ export function TradeList({ filters }: { filters: Filters }) {
           Trades
         </h2>
         <div className="flex gap-2">
+          <a
+            href="#/review"
+            data-testid="trade-list-review-queue"
+            className="self-center text-sm underline"
+          >
+            Review needs-review trades
+          </a>
           {sync.data?.connected && (
             <SyncNow
               onDone={() => {
