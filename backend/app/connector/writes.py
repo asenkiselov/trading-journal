@@ -11,6 +11,7 @@ from pydantic import Field
 
 from app.agents.entries import TRADE_FIELDS
 from app.agents.entries_api import SectorOffer
+from app.bars.api import BarsIn
 from app.connector.server import tool
 from app.plans.api import PlanIn
 from app.plans.watchlist_api import EntryChange, NewEntry
@@ -69,6 +70,23 @@ def register(server, api):
     async def change_watch(entry_id: UUID, change: EntryChange) -> dict:
         """Changes the fields you send on a watchlist entry; each change is kept in its history."""
         return await api.call("PATCH", f"/api/watchlist/{entry_id}", sent(change))
+
+    @tool(
+        server,
+        "journal_upload_bars",
+        "POST",
+        "/api/bars",
+        "Upload daily price bars",
+        read_only=False,
+        idempotent=True,
+    )
+    async def upload_bars(bars: BarsIn) -> dict:
+        """Uploads up to 2,000 daily bars (open, high, low, close, optional volume) as the broker
+        gives them, for the days journal_list_bars_needed names. A day sent again replaces its
+        values; the same values again change nothing. One bad bar refuses the whole upload: each
+        day must be a US trading day whose session has closed, prices above zero, and low at
+        most open and close, which are at most high. Prices are kept to 6 decimal places."""
+        return await api.call("POST", "/api/bars", sent(bars))
 
     @tool(
         server,

@@ -2,6 +2,7 @@ from alembic import context
 
 from app.agents import models as agent_models  # noqa: F401 - registers the tables
 from app.backup import models as backup_models  # noqa: F401 - registers the tables
+from app.bars import models as bar_models  # noqa: F401 - registers the tables
 from app.db import make_engine
 from app.importer import models as import_models  # noqa: F401 - registers the tables
 from app.journal import models as journal_models  # noqa: F401 - registers the tables

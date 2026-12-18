@@ -174,6 +174,52 @@ def register(server, api):
             **{"from": from_date, "to": to_date},
         )
 
+    @tool(
+        server,
+        "journal_list_bars_needed",
+        "GET",
+        "/api/bars/needed",
+        "Price bars the app still needs",
+        read_only=True,
+    )
+    async def list_bars_needed() -> dict:
+        """The daily bars exit quality and the S&P 500 line still need: ranges of US trading
+        days by symbol (SPY for the S&P line), at most 200, with more true if there are others.
+        Symbols are in the app's form (a share class after a space, "BRK B"); send them back in
+        that form or the broker's, both are matched. Fetch them from the broker's daily history
+        and send them with journal_upload_bars; never make a bar up."""
+        return await get("/api/bars/needed")
+
+    @tool(
+        server,
+        "journal_get_exit_quality",
+        "GET",
+        "/api/statistics/exit-quality",
+        "Exit quality",
+        read_only=True,
+    )
+    async def get_exit_quality(
+        from_date: Day | None = None,
+        to_date: Day | None = None,
+        setup_id: UUID | None = None,
+        direction: Literal["long", "short"] | None = None,
+    ) -> dict:
+        """For closed trades, picked by exit date: the best and worst price while open and the
+        move 10 trading days after the exit, with averages. percent is a fraction (0.12 = 12%)
+        of the average entry, or of the average exit for the move after it. Every move is
+        signed in the trade's favour: positive means the price went the trade's way, so for a
+        short a positive move is a fall. R only where countsForR is true. Daily bars: entry and
+        exit days use the whole day's range. no_data: bars are missing. not_yet: a bar it needs
+        is for a session that has not closed (the exit day, or the 10th trading day after it).
+        splitCheck asks whether a split is behind a large gap. counts overlap: one trade can
+        have data while open and be missing its 10th day; trades is the number of trades."""
+        return await get(
+            "/api/statistics/exit-quality",
+            setupId=setup_id and str(setup_id),
+            direction=direction,
+            **{"from": from_date, "to": to_date},
+        )
+
     def account_of(broker, account):
         return {"broker": broker, "account": account}
 

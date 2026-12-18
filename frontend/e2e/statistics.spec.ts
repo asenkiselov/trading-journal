@@ -65,3 +65,55 @@ test('statistics for a range, filtered by direction, with the account left as it
   );
   expect(errors).toEqual([]);
 });
+
+test('exit quality reads uploaded daily bars, and the page stays accessible (PERF-P1-002)', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await signIn(page, '/#/statistics');
+  await expect(page.getByRole('heading', { name: 'Statistics' })).toBeVisible();
+  // made-up long in March 2001: in at 10 on the 5th, out at 11 on the 6th
+  for (const [side, price, day] of [
+    ['buy', '10', '05'],
+    ['sell', '11', '06'],
+  ])
+    expect(
+      await send(page, 'POST', '/api/fills', {
+        broker: 'e2e',
+        account: 'S1',
+        symbol: 'S3E',
+        side,
+        quantity: '10',
+        price,
+        executedAt: `2001-03-${day}T15:00:00Z`,
+      }),
+    ).toBe(201);
+  // every weekday from the entry to the 10th trading day after the exit (the 20th)
+  const days = [5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 19, 20];
+  const bars = days.map((d) => ({
+    symbol: 'S3E',
+    day: `2001-03-${String(d).padStart(2, '0')}`,
+    open: '10',
+    high: d === 20 ? '13' : '12', // the 20th is after the exit: not part of best
+    low: '9',
+    close: d === 20 ? '13' : '10',
+  }));
+  expect(await send(page, 'POST', '/api/bars', { bars })).toBe(200);
+
+  await page.getByTestId('statistics-view-exits').click();
+  await page.getByTestId('statistics-filter-from').fill('2001-03-01');
+  await page.getByTestId('statistics-filter-to').fill('2001-03-31');
+  const row = page.getByTestId('exit-row').filter({ hasText: 'S3E' });
+  // best 12 is +20% on 10; worst 9 is -10%; 13 after selling at 11 is +18.18%
+  await expect(row).toContainText('12 (+20%)');
+  await expect(row).toContainText('9 (-10%)');
+  await expect(row).toContainText('13 (+18.18%)');
+  await accessible(page, 'exit quality');
+
+  await page.getByTestId('statistics-view-equity').click();
+  await accessible(page, 'equity with the S&P 500');
+  expect(errors).toEqual([]);
+});

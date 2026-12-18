@@ -77,6 +77,7 @@ NOT_READ = {
     ("POST", "/api/trades/{trade_id}/agent-entries"),
     ("POST", "/api/rules/sectors/agent-entries"),
     ("POST", "/api/agent-entries/{entry_id}/reject"),
+    ("POST", "/api/bars"),  # daily prices: read by exit quality and the S&P line, never by a rule
 }
 
 

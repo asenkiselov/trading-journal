@@ -1,20 +1,33 @@
 """GET /api/statistics: trade figures for a filter, account figures, and whether they are
 provisional (PERF-P0-001 to 004, 007 to 009; D9a-1, D9a-6, D9a-7)."""
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.exceptions import RequestValidationError
+from sqlalchemy import select
 
+from app.bars import api as bars_api
+from app.bars import needed
+from app.bars.models import PriceBar
 from app.journal import store
 from app.journal.deps import Db, Owner
 from app.journal.models import MistakeTag, TradeMistakeTag
 from app.journal.views import Journal, money
 from app.ledger import figures, history
 from app.ledger.balance import ZERO
-from app.performance import balances, breakdowns, equity, mistakes, periods, stats
+from app.performance import (
+    balances,
+    benchmark,
+    breakdowns,
+    equity,
+    exits,
+    mistakes,
+    periods,
+    stats,
+)
 from app.plans.models import Plan
 from app.rules.bans import ticker_key
 from app.rules.models import BreakCheck, BreakRow, TickerSector
@@ -276,6 +289,79 @@ def read_monthly(
     }
 
 
+@router.get("/statistics/exit-quality")
+def read_exit_quality(
+    db: Db,
+    owner: Owner,
+    start: Annotated[date | None, Query(alias="from")] = None,
+    end: Annotated[date | None, Query(alias="to")] = None,
+    setup_id: Setup = None,
+    direction: Direction = None,
+):
+    """Best and worst price while open and the move after the exit, closed trades only."""
+    _ordered(start, end)
+    trades, _, _, _, provisional = _load(db, owner.id)
+    picked = [
+        (item, result)
+        for item, result in _picked(trades, start, end, setup_id, direction)
+        if result.result != "open"
+    ]
+    held = [(item, _held(item, result)) for item, result in picked]
+    bars = _bars_for(db, owner.id, [(ticker_key(item["symbol"]), h) for item, h in held])
+    last_day = needed.last_complete_day(needed.now())
+    rows = []
+    for item, h in held:
+        figures = exits.quality(h, bars.get(ticker_key(item["symbol"]), {}), last_day)
+        rows.append(
+            {
+                "id": item["id"],
+                "symbol": item["symbol"],
+                "direction": item["direction"],
+                "entryDate": item["entryDate"],
+                "exitDate": item["exitDate"],
+                "afterDate": exits.after_day(h).isoformat(),
+                "countsForR": h.risk is not None,
+            }
+            | figures
+        )
+    # newest exit first; on the same day, by symbol A to Z
+    rows.sort(key=lambda r: r["symbol"])
+    rows.sort(key=lambda r: r["exitDate"], reverse=True)
+    return {
+        "filter": _summary_filter(start, end, setup_id, direction),
+        "trades": [exits.shown(row) for row in rows],
+        **exits.summary(rows),
+        "provisional": provisional,
+    }
+
+
+def _held(item, result):
+    return exits.Held(
+        direction=item["direction"],
+        avg_entry=result.avg_entry,
+        avg_exit=result.avg_exit,
+        quantity=result.quantity,
+        # R only for a trade that counts for R everywhere else (D9a, D10c-5)
+        risk=result.risk if result.r is not None else None,
+        first=date.fromisoformat(item["entryDate"]),
+        last=date.fromisoformat(item["exitDate"]),
+    )
+
+
+def _bars_for(db, owner_id, keyed):
+    """Every bar the trades read, in one query: symbol key -> day -> Bar."""
+    if not keyed:
+        return {}
+    wanted = [(key, h.first, exits.after_day(h)) for key, h in keyed]
+    query = select(
+        PriceBar.symbol, PriceBar.day, PriceBar.high, PriceBar.low, PriceBar.close
+    ).where(PriceBar.owner_id == owner_id, bars_api.windows(wanted))
+    found = {}
+    for symbol, day, high, low, close in db.execute(query):
+        found.setdefault(symbol, {})[day] = exits.Bar(high=high, low=low, close=close)
+    return found
+
+
 @router.get("/statistics/equity")
 def read_equity(db: Db, owner: Owner, broker: Broker = None, account: AccountName = None):
     named = _named(broker, account)
@@ -283,18 +369,39 @@ def read_equity(db: Db, owner: Owner, broker: Broker = None, account: AccountNam
     picked = _picked_account(ledger_accounts, named)
     # approximate as the summary says it, typed money the broker has not confirmed included
     approximate = {(a["broker"], a["account"]): a["approximate"] for a in accounts}
-    return {
-        "accounts": [
+    shown = []
+    for a in [picked] if picked else ledger_accounts:
+        curve = equity.equity(a.points())
+        days = [date.fromisoformat(p["date"]) for p in curve["points"]]
+        line, missing = benchmark.benchmark(days, _spy_closes(db, owner.id, days))
+        for point, sp_return in zip(curve["points"], line, strict=True):
+            point["spReturn"] = sp_return
+        shown.append(
             {
                 "broker": a.broker,
                 "account": a.account,
                 "approximate": approximate[(a.broker, a.account)],
             }
-            | equity.equity(a.points())
-            for a in ([picked] if picked else ledger_accounts)
-        ],
-        "provisional": provisional,
-    }
+            | curve
+            | {"benchmark": BENCHMARK | {"missingDays": missing}}
+        )
+    return {"accounts": shown, "provisional": provisional}
+
+
+BENCHMARK = {"symbol": "SPY", "label": "S&P 500 (SPY)"}
+# how far before the curve's first day a close may be, to start the line on a holiday or weekend
+START_LOOKBACK = timedelta(days=10)
+
+
+def _spy_closes(db, owner_id, days):
+    if not days:
+        return {}
+    query = select(PriceBar.day, PriceBar.close).where(
+        PriceBar.owner_id == owner_id,
+        PriceBar.symbol == BENCHMARK["symbol"],
+        PriceBar.day.between(days[0] - START_LOOKBACK, days[-1]),
+    )
+    return dict(db.execute(query).all())
 
 
 @router.get("/statistics/breakdowns")

@@ -14,6 +14,7 @@ from app.connector.reads import NOTICE
 from app.connector.server import ROUTES
 from tests.agents.helpers import a_trade
 from tests.connector.conftest import call, server_for, text, tools
+from tests.journal.helpers import add
 from tests.plans.helpers import PLAN, value  # noqa: F401 - fixture
 from tests.research.helpers import BLOCKS, PDF, PNG, encoded, market, research
 from tests.sync.conftest import connection  # noqa: F401 - fixture
@@ -414,6 +415,9 @@ def test_an_unreadable_file_says_so(keyed, live_settings, tmp_path):
 
 WATCH = {"symbol": "AAA", "direction": "long", "status": "WATCH", "entryDate": "2024-01-02"}
 SAMPLE_ID = "00000000-0000-4000-8000-000000000001"
+BAR = {"symbol": "AAA", "day": "2024-03-04", "open": "10", "high": "11", "low": "9", "close": "10"}
+
+
 SAMPLES = {
     "journal_get_trade": {"trade_id": SAMPLE_ID},
     "journal_get_trade_plan": {"trade_id": SAMPLE_ID},
@@ -429,6 +433,7 @@ SAMPLES = {
     "journal_offer_value": {"trade_id": SAMPLE_ID, "field": "notes", "value": {"text": "x"}},
     "journal_offer_sector": {"offer": {"symbol": "AAA", "sector": "x"}},
     "journal_upload_research": {"upload": market()},
+    "journal_upload_bars": {"bars": {"bars": [BAR]}},
 }
 
 
@@ -496,3 +501,37 @@ def test_breakdowns_and_mistake_costs_through_the_connector(api, connector):
             {"from_date": "2024-02-01", "to_date": "2024-01-01"},
         )
     )
+
+
+def test_bars_and_exit_quality_through_the_connector(api, connector):
+    a_trade(api)
+    add(api, "sell", 10, 55, day=5)  # closed: its bars are needed
+    needed = ok(call(connector, "journal_list_bars_needed", {}))
+    assert needed["notice"] == NOTICE and needed["data"]["more"] is False
+    sent = ok(call(connector, "journal_upload_bars", {"bars": {"bars": [BAR]}}))
+    assert sent == {"added": 1, "updated": 0, "unchanged": 0}
+    again = ok(call(connector, "journal_upload_bars", {"bars": {"bars": [BAR]}}))
+    assert again["unchanged"] == 1
+    refused(call(connector, "journal_upload_bars", {"bars": {"bars": [BAR | {"high": "8"}]}}))
+    # the bars it asked for, sent back, are read by exit quality
+    wanted = needed["data"]["ranges"]
+    assert wanted and wanted[0]["symbol"] == "AAA"
+    sent = [BAR | {"day": d} for d in _days(wanted[0]["from"], wanted[0]["to"])]
+    assert ok(call(connector, "journal_upload_bars", {"bars": {"bars": sent}}))["added"] >= 1
+    quality = ok(call(connector, "journal_get_exit_quality", {"direction": "long"}))
+    assert quality["notice"] == NOTICE
+    assert quality["data"]["trades"][0]["best"]["state"] == "ok"
+    assert quality["data"]["counts"]["trades"] == 1
+    refused(call(connector, "journal_get_exit_quality", {"direction": "sideways"}))
+
+
+def _days(start, end):
+    from datetime import date, timedelta
+
+    from app.calendar import is_trading_day
+
+    day, last = date.fromisoformat(start), date.fromisoformat(end)
+    while day <= last:
+        if is_trading_day(day):
+            yield day.isoformat()
+        day += timedelta(days=1)
