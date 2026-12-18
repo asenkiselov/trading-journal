@@ -59,7 +59,7 @@ function Journal() {
         ? 'plans'
         : route.page;
   return (
-    <div className="flex flex-col gap-4 md:flex-row">
+    <div className="flex flex-col gap-5 md:flex-row md:gap-8">
       <SideMenu current={current} />
       <div className="min-w-0 flex-1">
         <Suspense fallback={<p data-testid="page-loading">Loading…</p>}>
@@ -127,15 +127,16 @@ export default function App() {
   }
 
   return (
-    <main className="mx-auto max-w-[110rem] p-4">
-      <header className="mb-4 flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Trading Journal</h1>
-        <div className="flex items-center gap-4">
+    <main className="mx-auto max-w-[110rem] px-4 pb-8">
+      {/* the frame stays quiet: each screen's own title is the large one */}
+      <header className="mb-5 flex items-center justify-between gap-4 border-b py-3">
+        <h1 className="text-lg font-semibold tracking-tight">Trading Journal</h1>
+        <div className="flex items-center gap-3">
           <label className="text-muted-foreground text-sm">
             Theme{' '}
             <select
               data-testid="theme-select"
-              className="bg-card text-card-foreground rounded-md border p-1"
+              className="bg-card text-card-foreground border-input rounded-md border px-1.5 py-1 text-sm"
               value={theme}
               onChange={(event) => setTheme(event.target.value as Theme)}
             >
@@ -145,7 +146,7 @@ export default function App() {
             </select>
           </label>
           {username && (
-            <Button data-testid="account-signout" onClick={signOut}>
+            <Button variant="secondary" data-testid="account-signout" onClick={signOut}>
               Sign out
             </Button>
           )}
