@@ -80,7 +80,8 @@ test('the newest weekly update is open, with its blocks and text, and older ones
   expect(await screen.findByTestId('market-gate')).toBeTruthy();
   const shown = screen.getByTestId('market-update');
   expect(within(shown).getByRole('heading', { name: 'Made-up week two' })).toBeTruthy();
-  expect(shown.textContent).toContain('Made-up text.');
+  // the Markdown is loaded when first shown
+  await waitFor(() => expect(shown.textContent).toContain('Made-up text.'));
   const rows = screen.getAllByTestId('market-list-row');
   expect(rows).toHaveLength(1);
   fireEvent.click(within(rows[0]).getByRole('button'));

@@ -1,30 +1,54 @@
-import { useEffect, useState } from 'react';
-import { AccountPage } from './account/AccountPage';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { api, whenSignedOut } from './api';
 import { clearDrafts } from './trades/drafts';
 import { useRoute } from './routes';
 import { RoomToday } from './room/RoomToday';
-import { BreaksPage } from './breaks/BreaksPage';
 import { BackupWarning } from './backup/BackupWarning';
-import { ImportPage } from './import/ImportPage';
-import { Lists } from './lists/Lists';
-import { LimitsPage } from './rules/LimitsPage';
 import { SideMenu } from './SideMenu';
-import { WatchlistPage } from './plans/WatchlistPage';
-import { PlansPage } from './plans/PlansPage';
-import { PlanDetailPage } from './plans/PlanDetail';
-import { AgentEntriesPage } from './agents/AgentEntriesPage';
-import { AgentKeysPage } from './agents/AgentKeysPage';
 import { SignIn } from './SignIn';
-import { SyncStatus } from './sync/SyncStatus';
-import { StatisticsPage } from './performance/StatisticsPage';
-import { SwitchoverPage } from './switchover/SwitchoverPage';
-import { MarketPage } from './research/MarketPage';
 import { ReviewStart } from './trades/ReviewQueue';
 import { TradeDetail } from './trades/TradeDetail';
 import { TradeList } from './trades/TradeList';
 import { Button } from '@/components/ui/button';
 import { type Theme, useTheme } from './theme';
+
+// screens other than the trades are loaded when first opened, so the app starts smaller
+const AccountPage = lazy(() =>
+  import('./account/AccountPage').then((m) => ({ default: m.AccountPage })),
+);
+const BreaksPage = lazy(() =>
+  import('./breaks/BreaksPage').then((m) => ({ default: m.BreaksPage })),
+);
+const ImportPage = lazy(() =>
+  import('./import/ImportPage').then((m) => ({ default: m.ImportPage })),
+);
+const Lists = lazy(() => import('./lists/Lists').then((m) => ({ default: m.Lists })));
+const LimitsPage = lazy(() =>
+  import('./rules/LimitsPage').then((m) => ({ default: m.LimitsPage })),
+);
+const WatchlistPage = lazy(() =>
+  import('./plans/WatchlistPage').then((m) => ({ default: m.WatchlistPage })),
+);
+const PlansPage = lazy(() => import('./plans/PlansPage').then((m) => ({ default: m.PlansPage })));
+const PlanDetailPage = lazy(() =>
+  import('./plans/PlanDetail').then((m) => ({ default: m.PlanDetailPage })),
+);
+const AgentEntriesPage = lazy(() =>
+  import('./agents/AgentEntriesPage').then((m) => ({ default: m.AgentEntriesPage })),
+);
+const AgentKeysPage = lazy(() =>
+  import('./agents/AgentKeysPage').then((m) => ({ default: m.AgentKeysPage })),
+);
+const SyncStatus = lazy(() => import('./sync/SyncStatus').then((m) => ({ default: m.SyncStatus })));
+const StatisticsPage = lazy(() =>
+  import('./performance/StatisticsPage').then((m) => ({ default: m.StatisticsPage })),
+);
+const SwitchoverPage = lazy(() =>
+  import('./switchover/SwitchoverPage').then((m) => ({ default: m.SwitchoverPage })),
+);
+const MarketPage = lazy(() =>
+  import('./research/MarketPage').then((m) => ({ default: m.MarketPage })),
+);
 
 function Journal() {
   const route = useRoute();
@@ -38,30 +62,32 @@ function Journal() {
     <div className="flex flex-col gap-4 md:flex-row">
       <SideMenu current={current} />
       <div className="min-w-0 flex-1">
-        {route.page === 'trades' && (
-          <>
-            <RoomToday />
-            <TradeList filters={route.filters} />
-          </>
-        )}
-        {route.page === 'trade' && (
-          <TradeDetail key={route.id} id={route.id} queue={route.queue === true} />
-        )}
-        {route.page === 'review' && <ReviewStart />}
-        {route.page === 'lists' && <Lists />}
-        {route.page === 'sync' && <SyncStatus />}
-        {route.page === 'import' && <ImportPage />}
-        {route.page === 'switchover' && <SwitchoverPage />}
-        {route.page === 'account' && <AccountPage />}
-        {route.page === 'limits' && <LimitsPage />}
-        {route.page === 'breaks' && <BreaksPage />}
-        {route.page === 'market' && <MarketPage />}
-        {route.page === 'statistics' && <StatisticsPage />}
-        {route.page === 'watchlist' && <WatchlistPage />}
-        {route.page === 'plans' && <PlansPage />}
-        {route.page === 'plan' && <PlanDetailPage key={route.id} id={route.id} />}
-        {route.page === 'agent-entries' && <AgentEntriesPage />}
-        {route.page === 'agent-keys' && <AgentKeysPage />}
+        <Suspense fallback={<p data-testid="page-loading">Loading…</p>}>
+          {route.page === 'trades' && (
+            <>
+              <RoomToday />
+              <TradeList filters={route.filters} />
+            </>
+          )}
+          {route.page === 'trade' && (
+            <TradeDetail key={route.id} id={route.id} queue={route.queue === true} />
+          )}
+          {route.page === 'review' && <ReviewStart />}
+          {route.page === 'lists' && <Lists />}
+          {route.page === 'sync' && <SyncStatus />}
+          {route.page === 'import' && <ImportPage />}
+          {route.page === 'switchover' && <SwitchoverPage />}
+          {route.page === 'account' && <AccountPage />}
+          {route.page === 'limits' && <LimitsPage />}
+          {route.page === 'breaks' && <BreaksPage />}
+          {route.page === 'market' && <MarketPage />}
+          {route.page === 'statistics' && <StatisticsPage />}
+          {route.page === 'watchlist' && <WatchlistPage />}
+          {route.page === 'plans' && <PlansPage />}
+          {route.page === 'plan' && <PlanDetailPage key={route.id} id={route.id} />}
+          {route.page === 'agent-entries' && <AgentEntriesPage />}
+          {route.page === 'agent-keys' && <AgentKeysPage />}
+        </Suspense>
       </div>
     </div>
   );

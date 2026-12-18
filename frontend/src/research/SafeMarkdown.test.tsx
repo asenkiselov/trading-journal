@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import { expect, test } from 'vitest';
-import { SafeMarkdown } from './SafeMarkdown';
+import SafeMarkdown from './MarkdownBody';
 
 function shown(text: string) {
   return render(<SafeMarkdown text={text} />).container;

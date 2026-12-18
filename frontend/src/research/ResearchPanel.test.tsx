@@ -83,7 +83,8 @@ test('opens the latest version safely, with files, and older versions on request
   fireEvent.click(await screen.findByTestId('research-open'));
   const shown = await screen.findByTestId('research-version');
   expect(shown.dataset.number).toBe('2');
-  expect(within(shown).getByRole('heading', { name: 'Newer' })).toBeTruthy();
+  // the Markdown is loaded when first shown
+  expect(await within(shown).findByRole('heading', { name: 'Newer' })).toBeTruthy();
   expect(container.querySelector('script')).toBeNull();
   const image = within(shown).getByRole('img', { name: 'chart.png' });
   expect(image.getAttribute('src')).toBe('/api/analysis-files/f1');
@@ -91,7 +92,9 @@ test('opens the latest version safely, with files, and older versions on request
   expect(pdf.getAttribute('href')).toBe('/api/analysis-files/f2');
   expect(pdf.hasAttribute('download')).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Version 1' }));
-  expect((await screen.findByTestId('research-version')).textContent).toContain('the first text');
+  await waitFor(() =>
+    expect(screen.getByTestId('research-version').textContent).toContain('the first text'),
+  );
 });
 
 test('says when there is no research, and shows a failure', async () => {
