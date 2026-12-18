@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useLoad } from '@/useLoad';
+import { NothingFound, useResearchSearch, withWords } from './ResearchSearch';
 import { AnalysisView } from './AnalysisView';
 import type { AnalysisItem, AnalysisList } from './types';
 
@@ -50,8 +51,9 @@ export function ResearchPanel({
   planId?: string;
   tradeId?: string;
 }) {
+  const { words, form } = useResearchSearch(`Search research on ${symbol}`);
   const { data, error } = useLoad<AnalysisList>(
-    `/api/analyses?subject=ticker&symbol=${encodeURIComponent(symbol)}`,
+    withWords(`/api/analyses?subject=ticker&symbol=${encodeURIComponent(symbol)}`, words),
   );
   const here = (item: AnalysisItem) =>
     (planId && item.planId === planId && 'on this plan') ||
@@ -62,12 +64,14 @@ export function ResearchPanel({
       <h3 id={`research-${symbol}`} className="text-base font-semibold">
         Research on {symbol}
       </h3>
+      {form}
       {error && (
         <p role="alert" data-testid="research-error" className="text-destructive">
           {error}
         </p>
       )}
-      {data && !data.items.length && (
+      {data && !data.items.length && words && <NothingFound words={words} />}
+      {data && !data.items.length && !words && (
         <p data-testid="research-empty" className="text-muted-foreground text-sm">
           No research yet.
         </p>

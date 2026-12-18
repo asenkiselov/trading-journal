@@ -1,11 +1,16 @@
 // Phase 10c: the Exit quality view (PERF-P1-002)
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
+import { csvLines, downloads } from '@/test/downloads';
 import { server } from '@/test/server';
 import { StatisticsPage } from './StatisticsPage';
 import type { ExitFigure, ExitQuality, ExitTrade } from './types';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 // all figures made up
 const NOTHING = { provisional: false, reasons: [] };
@@ -102,4 +107,27 @@ test('a figure without R shows price and percent only', async () => {
 test('no closed trades', async () => {
   open({ ...quality([]), counts: { trades: 0, withData: 0, noData: 0, notYet: 0 } });
   expect((await screen.findByTestId('exit-empty')).textContent).toContain('No closed trades');
+});
+
+test('the exit quality table downloads as CSV', async () => {
+  const saved = downloads();
+  open(quality([trade()]));
+  await screen.findByTestId('exit-row');
+  fireEvent.click(screen.getByTestId('exit-quality-csv'));
+  expect(saved[0].name).toMatch(/^exit-quality-\d{4}-\d{2}-\d{2}\.csv$/);
+  const [head, row] = await csvLines(saved[0]);
+  expect(head).toBe(
+    'Symbol,Direction,Entry,Exit,Best price,Best (%),Best R,Worst price,Worst (%),Worst R,' +
+      'After 10 days to,After price,After (%),After R,Note',
+  );
+  expect(row).toBe('AAA,Long,2024-03-04,2024-03-05,112,12,2.4,98,-2,-0.4,2024-03-19,115,4.55,1,');
+});
+
+test('a symbol typed like a formula is saved as text', async () => {
+  const saved = downloads();
+  open(quality([trade({ symbol: '=CMD' })]));
+  await screen.findByTestId('exit-row');
+  fireEvent.click(screen.getByTestId('exit-quality-csv'));
+  const [, row] = await csvLines(saved[0]);
+  expect(row.startsWith("'=CMD,Long,")).toBe(true);
 });

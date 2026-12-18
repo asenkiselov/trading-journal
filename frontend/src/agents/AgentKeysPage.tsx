@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { easternTime } from '@/easternTime';
 import { useSubmit } from '@/trades/useSubmit';
 import { useLoad } from '@/useLoad';
+import { AgentActivity } from './AgentActivity';
 import type { AgentKey } from './types';
 
 function Revoke({ row, onDone }: { row: AgentKey; onDone: () => Promise<unknown> }) {
@@ -54,7 +55,17 @@ function Revoke({ row, onDone }: { row: AgentKey; onDone: () => Promise<unknown>
   );
 }
 
+/** The Agents screen: the keys, then what agents sent with them. */
 export function AgentKeysPage() {
+  return (
+    <div className="space-y-8">
+      <AgentKeys />
+      <AgentActivity />
+    </div>
+  );
+}
+
+function AgentKeys() {
   const { data, error: loadError, reload } = useLoad<{ items: AgentKey[] }>('/api/agent-keys');
   const { send, sending, error } = useSubmit();
   const [name, setName] = useState('');

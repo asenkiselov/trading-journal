@@ -33,7 +33,12 @@ export function BreakdownsView() {
           </p>
           {TITLES.map(([name, title]) => (
             <div key={name} data-testid="breakdown-table">
-              <GroupTable title={title} rows={data.groups[name]} rowId="breakdown-row" />
+              <GroupTable
+                title={title}
+                rows={data.groups[name]}
+                rowId="breakdown-row"
+                csv={{ testId: 'breakdown-csv', id: name, name: `breakdown-${name}` }}
+              />
             </div>
           ))}
         </>

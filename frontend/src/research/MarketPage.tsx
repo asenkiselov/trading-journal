@@ -7,6 +7,7 @@ import { request } from '@/api';
 import { Button } from '@/components/ui/button';
 import { useSubmit } from '@/trades/useSubmit';
 import { useLoad } from '@/useLoad';
+import { NothingFound, useResearchSearch, withWords } from './ResearchSearch';
 import { Files } from './AnalysisView';
 import { MarketBlocks } from './blocks/MarketBlocks';
 import { OpenPositions } from './OpenPositions';
@@ -107,7 +108,10 @@ function Update({ id }: { id: string }) {
 export function MarketPage() {
   const [period, setPeriod] = useState<Period>('weekly');
   const [picked, setPicked] = useState<string | null>(null);
-  const { data, error } = useLoad<AnalysisList>(`/api/analyses?subject=market&period=${period}`);
+  const { words, form } = useResearchSearch('Search market updates');
+  const { data, error } = useLoad<AnalysisList>(
+    withWords(`/api/analyses?subject=market&period=${period}`, words),
+  );
   const items = data?.items ?? [];
   const shown = items.find((i) => i.id === picked) ?? items[0];
   const choose = (next: Period) => {
@@ -128,12 +132,14 @@ export function MarketPage() {
           ))}
         </div>
       </div>
+      {form}
       {error && (
         <p role="alert" data-testid="market-error" className="text-destructive">
           {error}
         </p>
       )}
-      {data && !items.length && (
+      {data && !items.length && words && <NothingFound words={words} />}
+      {data && !items.length && !words && (
         <p data-testid="market-empty" className="text-muted-foreground">
           No {period} updates yet. An agent with a key sends them; see the README.
         </p>

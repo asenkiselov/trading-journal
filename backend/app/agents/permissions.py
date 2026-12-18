@@ -13,6 +13,7 @@ CLOSED_READS = {
     "/api/import",
     "/api/import/check",
     "/api/agent-entries",
+    "/api/agent-activity",  # what agents did, for the trader (10dc)
 }
 
 AGENT_ROUTES = {

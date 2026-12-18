@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { server } from '@/test/server';
 import { ResearchPanel } from './ResearchPanel';
@@ -102,4 +102,60 @@ test('says when there is no research, and shows a failure', async () => {
   server({ [`GET ${LIST}`]: [500, { detail: 'Broken.' }] });
   render(<ResearchPanel symbol="AAA" />);
   expect(await screen.findByTestId('research-error')).toBeTruthy();
+});
+
+test('words search the research; nothing found is said; clearing shows all again', async () => {
+  const found = item({ id: 'a2', latest: { ...item().latest, title: 'Made-up flag' } });
+  const api = server({
+    [`GET ${LIST}`]: [200, { items: [item(), found], note: '' }],
+    [`GET ${LIST}&q=made-up%20flag`]: [200, { items: [found], note: '' }],
+    [`GET ${LIST}&q=nowhere`]: [200, { items: [], note: '' }],
+  });
+  render(<ResearchPanel symbol="AAA" />);
+  expect(await screen.findAllByTestId('research-list-row')).toHaveLength(2);
+  const box = screen.getByRole('searchbox', { name: 'Search research on AAA' });
+  fireEvent.change(box, { target: { value: '  made-up   flag ' } });
+  fireEvent.submit(box);
+  await waitFor(() => expect(screen.getAllByTestId('research-list-row')).toHaveLength(1));
+  fireEvent.change(box, { target: { value: 'nowhere' } });
+  fireEvent.submit(box);
+  expect((await screen.findByTestId('research-search-empty')).textContent).toBe(
+    'Nothing found for “nowhere”.',
+  );
+  expect(screen.queryByTestId('research-empty')).toBeNull();
+  fireEvent.click(screen.getByTestId('research-search-clear'));
+  await waitFor(() => expect(screen.getAllByTestId('research-list-row')).toHaveLength(2));
+  expect((box as HTMLInputElement).value).toBe('');
+  expect(api.calls.filter((c) => c.path.includes('q=')).length).toBe(2);
+});
+
+test('a search of more than 10 words is held back with a reason', async () => {
+  const api = server({ [`GET ${LIST}`]: [200, { items: [item()], note: '' }] });
+  render(<ResearchPanel symbol="AAA" />);
+  await screen.findByTestId('research-list-row');
+  const box = screen.getByTestId('research-search');
+  fireEvent.change(box, {
+    target: { value: Array.from({ length: 11 }, (_, i) => `w${i}`).join(' ') },
+  });
+  fireEvent.submit(box);
+  expect((await screen.findByTestId('research-search-error')).textContent).toBe(
+    'Search for 1 to 10 words.',
+  );
+  expect(api.calls.some((c) => c.path.includes('q='))).toBe(false);
+});
+
+test('a search over 200 characters says so, and typing again clears it', async () => {
+  const api = server({ [`GET ${LIST}`]: [200, { items: [item()], note: '' }] });
+  render(<ResearchPanel symbol="AAA" />);
+  await screen.findByTestId('research-list-row');
+  const box = screen.getByTestId('research-search');
+  fireEvent.change(box, { target: { value: 'x'.repeat(201) } });
+  fireEvent.submit(box);
+  expect((await screen.findByTestId('research-search-error')).textContent).toBe(
+    'Search for at most 200 characters.',
+  );
+  expect(box.getAttribute('aria-invalid')).toBe('true');
+  fireEvent.change(box, { target: { value: 'x' } });
+  expect(screen.queryByTestId('research-search-error')).toBeNull();
+  expect(api.calls.some((c) => c.path.includes('q='))).toBe(false);
 });

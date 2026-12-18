@@ -154,3 +154,24 @@ test('says when there is nothing and shows a failure', async () => {
   render(<MarketPage />);
   expect(await screen.findByTestId('market-error')).toBeTruthy();
 });
+
+test('the market list can be searched; nothing found is said', async () => {
+  world({
+    [`GET ${WEEKLY}&q=breadth`]: [200, { items: [older], note: '' }],
+    [`GET ${WEEKLY}&q=nowhere`]: [200, { items: [], note: '' }],
+  });
+  render(<MarketPage />);
+  await screen.findByTestId('market-gate');
+  const box = screen.getByRole('searchbox', { name: 'Search market updates' });
+  fireEvent.change(box, { target: { value: 'breadth' } });
+  fireEvent.submit(box);
+  await waitFor(() =>
+    expect(screen.getByTestId('market-update').textContent).toContain('the older text'),
+  );
+  fireEvent.change(box, { target: { value: 'nowhere' } });
+  fireEvent.submit(box);
+  expect((await screen.findByTestId('research-search-empty')).textContent).toBe(
+    'Nothing found for “nowhere”.',
+  );
+  expect(screen.queryByTestId('market-empty')).toBeNull();
+});
