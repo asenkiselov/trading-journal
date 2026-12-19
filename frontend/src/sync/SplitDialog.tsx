@@ -5,6 +5,7 @@ import { ApiError, request } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Table, Td, Th } from '@/components/ui/table';
 import { easternTime } from '@/easternTime';
 import { useSubmit } from '@/trades/useSubmit';
 
@@ -201,23 +202,22 @@ export function SplitDialog({
         {found && (
           <div className="space-y-2">
             {found.fills.length > 0 && (
-              <table className="w-full text-left">
-                <caption className="sr-only">Executions to adjust</caption>
+              <Table label="Executions to adjust">
                 <thead>
                   <tr>
-                    <th scope="col">Shares</th>
-                    <th scope="col">Price</th>
+                    <Th>Shares</Th>
+                    <Th>Price</Th>
                   </tr>
                 </thead>
                 <tbody>
                   {found.fills.map((f) => (
                     <tr key={f.fillId} data-testid="split-row" data-id={f.fillId}>
-                      <td>{`${f.quantity.before} → ${f.quantity.after}`}</td>
-                      <td>{`${f.price.before} → ${f.price.after}`}</td>
+                      <Td>{`${f.quantity.before} → ${f.quantity.after}`}</Td>
+                      <Td>{`${f.price.before} → ${f.price.after}`}</Td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             )}
             {found.refused.length > 0 && (
               <ul className="list-disc pl-5" data-testid="split-refused">

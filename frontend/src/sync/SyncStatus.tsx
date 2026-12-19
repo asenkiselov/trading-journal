@@ -52,7 +52,7 @@ export function SyncStatus() {
           Sync
         </h2>
         <div className="flex items-center gap-2">
-          <Button data-testid="sync-split" onClick={() => setSplitting(true)}>
+          <Button variant="secondary" data-testid="sync-split" onClick={() => setSplitting(true)}>
             Stock split
           </Button>
           {data?.connected && <SyncNow onDone={reload} />}

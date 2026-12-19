@@ -228,3 +228,9 @@ test('says when choices could not be carried over', async () => {
   render(<ImportPage />);
   expect((await screen.findByTestId('import-warnings')).textContent).toContain('not carried over');
 });
+
+test('the file picker looks like an outlined button', async () => {
+  server({ ...replies(), 'GET /api/import': [200, { uploaded: false }] });
+  render(<ImportPage />);
+  expect((await screen.findByTestId('import-file')).className).toContain('file:border');
+});

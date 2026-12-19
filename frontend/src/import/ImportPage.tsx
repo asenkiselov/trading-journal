@@ -3,6 +3,7 @@ import { request } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
+import { fileInput } from '@/lib/utils';
 import { money } from '@/money';
 import { tradeHref } from '@/routes';
 import { useSubmit } from '@/trades/useSubmit';
@@ -102,7 +103,7 @@ export function ImportPage() {
             type="file"
             accept=".xlsx"
             data-testid="import-file"
-            className="block max-w-full"
+            className={fileInput}
             disabled={sending}
             onChange={upload}
           />

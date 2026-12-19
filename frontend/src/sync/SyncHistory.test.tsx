@@ -74,3 +74,10 @@ test('no syncs yet', async () => {
   render(<SyncHistory />);
   expect((await screen.findByTestId('sync-history-empty')).textContent).toBe('No syncs yet.');
 });
+
+test('the history is a table on a sheet', async () => {
+  server({ 'GET /api/sync/runs?page=1': [200, { items: [run()], next: null }] });
+  render(<SyncHistory />);
+  await screen.findByTestId('sync-history-row');
+  expect(screen.getByRole('region', { name: 'Sync history table' }).className).toContain('bg-card');
+});

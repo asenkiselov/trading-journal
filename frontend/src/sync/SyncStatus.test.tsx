@@ -172,3 +172,9 @@ test('after a void that cannot be refreshed, voiding is blocked', async () => {
   await screen.findByTestId('sync-error');
   expect((screen.getByTestId('sync-duplicate-void') as HTMLButtonElement).disabled).toBe(true);
 });
+
+test('a stock split is a side task, so its button is outlined', async () => {
+  server({ 'GET /api/sync/status': ok() });
+  render(<SyncStatus />);
+  expect((await screen.findByTestId('sync-split')).className).toContain('border');
+});

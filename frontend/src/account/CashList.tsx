@@ -60,6 +60,8 @@ export function CashList({
               {item.id && !item.voided && (
                 <span className="flex gap-1">
                   <Button
+                    variant="secondary"
+                    className="px-2 py-1 text-xs"
                     data-testid="account-cash-edit"
                     disabled={sending}
                     onClick={() => onEdit(item)}
@@ -67,6 +69,8 @@ export function CashList({
                     Edit
                   </Button>
                   <Button
+                    variant="secondary"
+                    className="px-2 py-1 text-xs"
                     data-testid="account-cash-void"
                     disabled={sending}
                     onClick={() => onVoid(item)}

@@ -178,3 +178,30 @@ test('shows each amount in dollars, or that there is no rate', async () => {
   const list = await screen.findByTestId('account-cash');
   expect(list.textContent).toContain('no rate');
 });
+
+test('the figures are ruled rows with the value on the right; a missing value has no currency', async () => {
+  server(reply({ accounts: [account({ value: null, valueEur: null })] }));
+  render(<AccountPage />);
+  const figures = await screen.findByTestId('account-figures');
+  expect(figures.textContent).not.toContain('not available USD');
+  const value = within(figures).getByText('not available', { selector: 'dd' });
+  expect(value.className).toContain('text-right');
+});
+
+test('the row actions on cash items and duplicate questions are outlined', async () => {
+  server(
+    reply({
+      items: [item({ id: 'c1', source: 'manual' })],
+      questions: [
+        {
+          manualId: 'c1',
+          reference: 'r1',
+          item: item({ id: 'c1', source: 'manual' }),
+        },
+      ],
+    }),
+  );
+  render(<AccountPage />);
+  for (const id of ['account-cash-edit', 'account-cash-void', 'account-match-same'])
+    expect((await screen.findByTestId(id)).className).toContain('border');
+});

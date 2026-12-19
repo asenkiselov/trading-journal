@@ -5,6 +5,7 @@ import { request } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
+import { Table, Th } from '@/components/ui/table';
 import { easternTime } from '@/easternTime';
 import { money } from '@/money';
 import { tradeHref } from '@/routes';
@@ -24,6 +25,19 @@ const LEFT: [keyof LeftOut, string][] = [
   ['finalDateUnreadable', 'with a final date that is not a date'],
 ];
 
+function Headline({ items }: { items: Readiness[] }) {
+  const ready = items.filter((item) => item.state === 'ok').length;
+  const look = items.filter((item) => item.state === 'attention').length;
+  return (
+    <p data-testid="switchover-headline" className="text-3xl font-semibold tracking-tight">
+      {`${ready} of ${count(items.length, 'check')} ready.`}
+      {look > 0 && (
+        <span className="text-loss">{` ${look} ${look === 1 ? 'needs' : 'need'} a look.`}</span>
+      )}
+    </p>
+  );
+}
+
 function Checks({ items }: { items: Readiness[] }) {
   return (
     <Card className="space-y-2 p-4 text-sm">
@@ -31,9 +45,9 @@ function Checks({ items }: { items: Readiness[] }) {
       <p className="text-muted-foreground">
         These inform the decision; nothing is blocked by them.
       </p>
-      <ul className="space-y-1">
+      <ul className="divide-y border-t">
         {items.map((item) => (
-          <li key={item.key} data-testid="switchover-check">
+          <li key={item.key} data-testid="switchover-check" className="py-1.5">
             <span className={`font-semibold ${MARKS[item.state]}`}>{STATES[item.state]}:</span>{' '}
             {item.text}
           </li>
@@ -94,60 +108,53 @@ function Months({ data }: { data: Check }) {
         The workbook's rows by the month of their final date against the app's closed trades by exit
         month. Trades and wins / losses are shown workbook / app.
       </p>
-      <div
-        className="overflow-x-auto rounded-md border"
-        role="region"
-        aria-label="Month by month table"
-        tabIndex={0}
-      >
-        <table className="w-full tabular-nums">
-          <caption className="sr-only">Month by month</caption>
-          <thead>
-            <tr className="text-muted-foreground border-b text-left">
-              {HEADS.map((head, n) => (
-                <th key={n} scope="col" className="px-2 py-1 font-medium whitespace-nowrap">
-                  {head || <span className="sr-only">Agrees</span>}
-                </th>
-              ))}
+      <Table label="Month by month table">
+        <caption className="sr-only">Month by month</caption>
+        <thead>
+          <tr>
+            {HEADS.map((head, n) => (
+              <Th key={n} className={n > 0 && n < 6 ? 'text-right' : undefined}>
+                {head || <span className="sr-only">Agrees</span>}
+              </Th>
+            ))}
+          </tr>
+        </thead>
+        {rows.map((found) => (
+          <tbody key={found.month} data-testid="switchover-month" className="border-b">
+            <tr>
+              <th scope="row" className="px-2 py-1 text-left font-medium">
+                {found.month}
+              </th>
+              <td className="px-2 py-1 text-right">
+                {pair(found.workbook.trades, found.app.trades)}
+              </td>
+              <td className="px-2 py-1 text-right whitespace-nowrap">
+                {`${pair(found.workbook.wins, found.app.wins)}, ${pair(found.workbook.losses, found.app.losses)}`}
+              </td>
+              <td className="px-2 py-1 text-right">
+                <Amount value={found.workbook.net} />
+              </td>
+              <td className="px-2 py-1 text-right">
+                <Amount value={found.app.net} />
+              </td>
+              <td className="px-2 py-1 text-right">
+                <Amount value={found.difference.net} />
+              </td>
+              <td className="px-2 py-1 whitespace-nowrap">{found.agrees ? 'Agrees' : 'Differs'}</td>
             </tr>
-          </thead>
-          {rows.map((found) => (
-            <tbody key={found.month} data-testid="switchover-month" className="border-b">
+            {(!found.agrees || found.merged.length > 0) && (
               <tr>
-                <th scope="row" className="px-2 py-1 text-left font-medium">
-                  {found.month}
-                </th>
-                <td className="px-2 py-1">{pair(found.workbook.trades, found.app.trades)}</td>
-                <td className="px-2 py-1 whitespace-nowrap">
-                  {`${pair(found.workbook.wins, found.app.wins)}, ${pair(found.workbook.losses, found.app.losses)}`}
-                </td>
-                <td className="px-2 py-1">
-                  <Amount value={found.workbook.net} />
-                </td>
-                <td className="px-2 py-1">
-                  <Amount value={found.app.net} />
-                </td>
-                <td className="px-2 py-1">
-                  <Amount value={found.difference.net} />
-                </td>
-                <td className="px-2 py-1 whitespace-nowrap">
-                  {found.agrees ? 'Agrees' : 'Differs'}
+                <td colSpan={HEADS.length} className="px-2 pb-2">
+                  <details>
+                    <summary className="cursor-pointer underline">What differs</summary>
+                    <Differences found={found} />
+                  </details>
                 </td>
               </tr>
-              {(!found.agrees || found.merged.length > 0) && (
-                <tr>
-                  <td colSpan={HEADS.length} className="px-2 pb-2">
-                    <details>
-                      <summary className="cursor-pointer underline">What differs</summary>
-                      <Differences found={found} />
-                    </details>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          ))}
-        </table>
-      </div>
+            )}
+          </tbody>
+        ))}
+      </Table>
     </Card>
   );
 }
@@ -251,6 +258,7 @@ export function SwitchoverPage() {
       {error && <p role="alert">{error}</p>}
       {data && (
         <>
+          <Headline items={data.readiness} />
           <Checks items={data.readiness} />
           {data.uploaded ? (
             <>

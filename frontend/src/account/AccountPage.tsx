@@ -105,6 +105,7 @@ export function AccountPage() {
           {([true, false] as const).map((same) => (
             <Button
               key={String(same)}
+              variant="secondary"
               data-testid={same ? 'account-match-same' : 'account-match-different'}
               disabled={sending}
               onClick={() =>
