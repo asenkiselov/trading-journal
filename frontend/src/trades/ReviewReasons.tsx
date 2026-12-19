@@ -27,13 +27,24 @@ function reasons(trade: TradeDetail) {
 }
 
 export function ReviewReasons({ trade }: { trade: TradeDetail }) {
+  const found = reasons(trade);
   return (
-    <Card data-testid="trade-review-reasons" className="p-4">
-      <h3 className="mb-1 text-base font-semibold">Needs review</h3>
-      <p className="text-muted-foreground mb-2 text-sm">No R is counted until this is settled.</p>
-      <ul className="list-disc pl-5 text-sm">
-        {reasons(trade).map((reason) => (
-          <li key={reason}>{reason}</li>
+    <Card data-testid="trade-review-reasons" className="border-l-open border-l-4 p-4">
+      <h3 className="mb-1 text-base font-semibold">
+        Needs review:{' '}
+        {found.length === 1 ? '1 thing to settle' : `${found.length} things to settle`}
+      </h3>
+      <p className="text-muted-foreground mb-3 text-sm">No R is counted until this is settled.</p>
+      <ul className="space-y-1.5 text-sm">
+        {found.map((reason) => (
+          <li key={reason} data-testid="review-reason" className="flex gap-2.5">
+            {/* an empty box: a thing still to do */}
+            <span
+              aria-hidden="true"
+              className="border-open mt-0.5 size-3.5 shrink-0 rounded-sm border-2"
+            />
+            {reason}
+          </li>
         ))}
       </ul>
     </Card>

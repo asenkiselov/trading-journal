@@ -133,20 +133,33 @@ export function TrancheTable({
         return (
           <Card key={tranche.key} data-testid="tranche-card" className="p-4">
             <h3 className="text-base font-semibold">{name}</h3>
-            <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 text-sm md:grid-cols-4">
+            {/* the position, then its stop and risk as one ruled strip */}
+            <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm md:grid-cols-4">
               {[
                 ['Shares', tranche.quantity],
                 ['Still open', tranche.openQuantity],
                 ['Average entry', money(tranche.avgEntry)],
                 ['Net', money(tranche.net)],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="font-medium">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <dl
+              data-testid="tranche-stop-strip"
+              className="bg-background mt-3 grid grid-cols-2 divide-x divide-y rounded-md border text-sm md:grid-cols-4 md:divide-y-0"
+            >
+              {[
                 ['Original stop', money(tranche.originalStop)],
                 ['Current stop', money(tranche.currentStop)],
                 ['Initial risk', money(tranche.risk)],
                 ['R', shown(tranche.r)],
               ].map(([label, value]) => (
-                <div key={label}>
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd>{value}</dd>
+                <div key={label} className="px-3 py-2">
+                  <dt className="text-muted-foreground text-xs">{label}</dt>
+                  <dd className="font-semibold">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -169,6 +182,7 @@ export function TrancheTable({
                 </Button>
                 {tranche.fillIds.length > 1 && (
                   <Button
+                    variant="secondary"
                     data-testid="trade-detail-split"
                     disabled={stale}
                     aria-label={`Split ${name}`}
