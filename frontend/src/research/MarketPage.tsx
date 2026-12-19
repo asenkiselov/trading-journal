@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { request } from '@/api';
 import { Button } from '@/components/ui/button';
+import { Tab, Tabs } from '@/components/ui/tabs';
 import { useSubmit } from '@/trades/useSubmit';
 import { useLoad } from '@/useLoad';
 import { NothingFound, useResearchSearch, withWords } from './ResearchSearch';
@@ -60,6 +61,7 @@ function Update({ id }: { id: string }) {
           <div className="flex flex-wrap items-center gap-2">
             {data.shared ? (
               <Button
+                variant="secondary"
                 data-testid="market-unshare"
                 disabled={sending}
                 onClick={() => change('unshare')}
@@ -67,7 +69,12 @@ function Update({ id }: { id: string }) {
                 Stop sharing
               </Button>
             ) : (
-              <Button data-testid="market-share" disabled={sending} onClick={() => change('share')}>
+              <Button
+                variant="secondary"
+                data-testid="market-share"
+                disabled={sending}
+                onClick={() => change('share')}
+              >
                 Share with everyone
               </Button>
             )}
@@ -121,17 +128,17 @@ export function MarketPage() {
   return (
     <section aria-labelledby="market-heading" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 id="market-heading" className="text-xl font-semibold">
+        <h2 id="market-heading" className="text-2xl font-semibold tracking-tight">
           Market
-        </h1>
-        <div role="group" aria-label="Period" className="flex gap-1">
-          {(['daily', 'weekly'] as const).map((p) => (
-            <Button key={p} aria-pressed={period === p} onClick={() => choose(p)}>
-              {p === 'daily' ? 'Daily' : 'Weekly'}
-            </Button>
-          ))}
-        </div>
+        </h2>
       </div>
+      <Tabs aria-label="Period">
+        {(['daily', 'weekly'] as const).map((p) => (
+          <Tab key={p} selected={period === p} onClick={() => choose(p)}>
+            {p === 'daily' ? 'Daily' : 'Weekly'}
+          </Tab>
+        ))}
+      </Tabs>
       {form}
       {error && (
         <p role="alert" data-testid="market-error" className="text-destructive">
@@ -160,7 +167,7 @@ export function MarketPage() {
                   data-id={i.id}
                   className="border-t py-1"
                 >
-                  <Button onClick={() => setPicked(i.id)}>
+                  <Button variant="quiet" className="px-0" onClick={() => setPicked(i.id)}>
                     {i.latest.date} · {i.latest.title}
                     {!i.mine && i.sharedBy && ` · shared by ${i.sharedBy}`}
                   </Button>

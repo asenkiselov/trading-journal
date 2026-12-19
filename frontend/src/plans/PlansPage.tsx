@@ -1,7 +1,9 @@
 /** Plans: saved before the money moves, sized and checked (spec 5). */
 import { useState } from 'react';
 import { request } from '@/api';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Table, Td, Th } from '@/components/ui/table';
 import { Select } from '@/components/ui/select';
 import { easternTime } from '@/easternTime';
 import { planHref, tradeHref } from '@/routes';
@@ -62,6 +64,7 @@ export function PlansPage() {
             ))}
           </Select>
           <Button
+            className="whitespace-nowrap"
             data-testid="plan-add"
             onClick={() => {
               reset();
@@ -85,40 +88,48 @@ export function PlansPage() {
       {!data && !loadError && <p data-testid="plan-loading">Loading…</p>}
       {data?.length === 0 && <p data-testid="plan-empty">No plans yet.</p>}
       {data && data.length > 0 && (
-        <table className="w-full text-sm">
+        <Table label="List of plans">
           <thead>
             <tr className="text-left">
-              <th scope="col">Ticker</th>
-              <th scope="col">Direction</th>
-              <th scope="col">Verdict</th>
-              <th scope="col">Shares</th>
-              <th scope="col">Saved</th>
-              <th scope="col">Ready from</th>
-              <th scope="col">State</th>
-              <th scope="col">
+              <Th>Ticker</Th>
+              <Th>Direction</Th>
+              <Th>Verdict</Th>
+              <Th className="text-right">Shares</Th>
+              <Th>Saved</Th>
+              <Th>Ready from</Th>
+              <Th>State</Th>
+              <Th>
                 <span className="sr-only">Actions</span>
-              </th>
+              </Th>
             </tr>
           </thead>
           <tbody>
             {data.map((plan) => (
-              <tr key={plan.id} data-testid="plan-list-row" data-id={plan.id} className="border-t">
-                <td>
-                  <a className="font-semibold underline" href={planHref(plan.id)}>
+              <tr key={plan.id} data-testid="plan-list-row" data-id={plan.id}>
+                <Td>
+                  <a
+                    className="text-accent font-semibold underline-offset-2 hover:underline"
+                    href={planHref(plan.id)}
+                  >
                     {plan.symbol}
                   </a>
-                </td>
-                <td>{plan.direction}</td>
-                <td className={plan.current.verdict === 'FAIL' ? 'text-loss' : undefined}>
-                  {VERDICT_NAMES[plan.current.verdict]}
-                </td>
-                <td>{plan.current.shares ?? '—'}</td>
-                <td>
+                </Td>
+                <Td>{plan.direction}</Td>
+                <Td>
+                  <Badge
+                    data-testid="plan-verdict"
+                    tone={plan.current.verdict === 'FAIL' ? 'loss' : 'open'}
+                  >
+                    {VERDICT_NAMES[plan.current.verdict]}
+                  </Badge>
+                </Td>
+                <Td className="text-right">{plan.current.shares ?? '—'}</Td>
+                <Td>
                   {easternTime(plan.identifiedAt)}
                   {plan.byAgent && <span className="text-muted-foreground"> by {plan.author}</span>}
-                </td>
-                <td>{easternTime(plan.readyAt)}</td>
-                <td>
+                </Td>
+                <Td>{easternTime(plan.readyAt)}</Td>
+                <Td>
                   {plan.tradeId ? (
                     <a className="underline" href={tradeHref(plan.tradeId)}>
                       {STATE_NAMES[plan.state]}
@@ -131,8 +142,8 @@ export function PlansPage() {
                       Ready
                     </span>
                   )}
-                </td>
-                <td>
+                </Td>
+                <Td>
                   {plan.state === 'awaiting_acceptance' && (
                     <Button
                       data-testid="plan-accept"
@@ -154,11 +165,11 @@ export function PlansPage() {
                       <span className="sr-only"> the plan for {plan.symbol}</span>
                     </Button>
                   )}
-                </td>
+                </Td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       )}
       {adding && (
         <PlanModal

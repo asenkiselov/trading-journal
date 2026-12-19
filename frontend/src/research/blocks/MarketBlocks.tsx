@@ -47,7 +47,7 @@ function Gate({ gate }: { gate: Part<'gate'> }) {
       className={`flex flex-wrap items-center gap-6 rounded-xl border p-5 ${GATE_TONES[gate.status] ?? ''}`}
     >
       <div className="min-w-40">
-        <p className="text-xs font-semibold tracking-wide">INDEX GATE</p>
+        <p className="text-xs font-semibold">Index gate</p>
         <p className="text-4xl leading-tight font-bold">{gate.status}</p>
         {gate.weeks != null && (
           <p className="text-sm">

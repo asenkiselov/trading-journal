@@ -2,6 +2,7 @@
 import { Fragment, useState } from 'react';
 import { request } from '@/api';
 import { Button } from '@/components/ui/button';
+import { Table, Td, Th } from '@/components/ui/table';
 import { Select } from '@/components/ui/select';
 import { wallClock } from '@/easternTime';
 import { useSubmit } from '@/trades/useSubmit';
@@ -98,28 +99,28 @@ export function WatchlistPage() {
       {!data && !loadError && <p data-testid="watchlist-loading">Loading…</p>}
       {data?.length === 0 && <p data-testid="watchlist-empty">Nothing on the watchlist yet.</p>}
       {data && data.length > 0 && (
-        <table className="w-full text-sm">
+        <Table label="Watched tickers">
           <thead>
             <tr className="text-left">
-              <th scope="col">Ticker</th>
-              <th scope="col">Direction</th>
-              <th scope="col">Status</th>
-              <th scope="col">Pivot</th>
-              <th scope="col">Alert</th>
-              <th scope="col">Date</th>
-              <th scope="col">Note</th>
-              <th scope="col">
+              <Th>Ticker</Th>
+              <Th>Direction</Th>
+              <Th>Status</Th>
+              <Th className="text-right">Pivot</Th>
+              <Th className="text-right">Alert</Th>
+              <Th>Date</Th>
+              <Th>Note</Th>
+              <Th>
                 <span className="sr-only">History and research</span>
-              </th>
+              </Th>
             </tr>
           </thead>
           <tbody>
             {data.map((row) => (
               <Fragment key={row.id}>
-                <tr data-testid="watchlist-list-row" data-id={row.id} className="border-t">
-                  <td className="font-semibold">{row.symbol}</td>
-                  <td>{row.direction}</td>
-                  <td>
+                <tr data-testid="watchlist-list-row" data-id={row.id}>
+                  <Td className="font-semibold">{row.symbol}</Td>
+                  <Td>{row.direction}</Td>
+                  <Td>
                     <Select
                       aria-label={`Status of ${row.symbol}`}
                       data-testid="watchlist-status"
@@ -133,14 +134,16 @@ export function WatchlistPage() {
                         </option>
                       ))}
                     </Select>
-                  </td>
-                  <td>{row.pivot ?? '—'}</td>
-                  <td>{row.alertPrice ?? '—'}</td>
-                  <td>{row.entryDate}</td>
-                  <td className="break-words">{row.note}</td>
-                  <td>
+                  </Td>
+                  <Td className="text-right">{row.pivot ?? '—'}</Td>
+                  <Td className="text-right">{row.alertPrice ?? '—'}</Td>
+                  <Td>{row.entryDate}</Td>
+                  <Td className="max-w-80 break-words whitespace-normal">{row.note}</Td>
+                  <Td>
                     <div className="flex gap-1">
                       <Button
+                        variant="secondary"
+                        className="px-2 py-1 text-xs"
                         data-testid="watchlist-history"
                         aria-expanded={shown === `history:${row.id}`}
                         onClick={() => toggle(`history:${row.id}`)}
@@ -149,6 +152,8 @@ export function WatchlistPage() {
                         <span className="sr-only"> of {row.symbol}</span>
                       </Button>
                       <Button
+                        variant="secondary"
+                        className="px-2 py-1 text-xs"
                         data-testid="watchlist-research"
                         aria-expanded={shown === `research:${row.id}`}
                         onClick={() => toggle(`research:${row.id}`)}
@@ -157,26 +162,26 @@ export function WatchlistPage() {
                         <span className="sr-only"> on {row.symbol}</span>
                       </Button>
                     </div>
-                  </td>
+                  </Td>
                 </tr>
                 {shown === `history:${row.id}` && (
                   <tr>
-                    <td colSpan={8}>
+                    <Td colSpan={8}>
                       <History id={row.id} />
-                    </td>
+                    </Td>
                   </tr>
                 )}
                 {shown === `research:${row.id}` && (
                   <tr>
-                    <td colSpan={8}>
+                    <Td colSpan={8}>
                       <ResearchPanel symbol={row.symbol} />
-                    </td>
+                    </Td>
                   </tr>
                 )}
               </Fragment>
             ))}
           </tbody>
-        </table>
+        </Table>
       )}
       {adding && (
         <WatchModal

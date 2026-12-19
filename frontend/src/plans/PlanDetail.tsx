@@ -102,6 +102,7 @@ export function PlanDetailPage({ id }: { id: string }) {
               Change
             </Button>
             <Button
+              variant="secondary"
               data-testid="plan-cancel"
               disabled={action.sending}
               onClick={() => post('cancel')}
