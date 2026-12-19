@@ -176,3 +176,13 @@ test('the market list can be searched; nothing found is said', async () => {
   );
   expect(screen.queryByTestId('market-empty')).toBeNull();
 });
+
+test('the title matches the other screens, the period is a row of tabs, the gate label is in plain case', async () => {
+  world();
+  render(<MarketPage />);
+  await screen.findByTestId('market-gate');
+  expect(screen.getByRole('heading', { level: 2, name: 'Market' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Weekly' }).className).toContain('border-accent');
+  expect(screen.getByTestId('market-gate').textContent).toContain('Index gate');
+  expect(screen.getByTestId('market-gate').textContent).not.toContain('INDEX GATE');
+});

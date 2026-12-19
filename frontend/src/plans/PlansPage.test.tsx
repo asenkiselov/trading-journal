@@ -221,3 +221,19 @@ test('the ready list: open plans whose 24 hours have passed (PLAN-P1-002)', asyn
   expect(within(row).getByTestId('plan-ready').textContent).toBe('Ready');
   expect(sent.calls.map((c) => c.path)).toContain('/api/plans?ready=true');
 });
+
+test('the plans are a table on a sheet, with each verdict as a tag', async () => {
+  server({
+    'GET /api/plans': [
+      200,
+      [plan(), plan({ id: 'p2', current: { ...plan().current, verdict: 'FAIL' } })],
+    ],
+    'GET /api/setups': [200, { items: [] }],
+  });
+  render(<PlansPage />);
+  await screen.findAllByTestId('plan-list-row');
+  expect(screen.getByRole('region', { name: 'List of plans' })).toBeTruthy();
+  const verdicts = screen.getAllByTestId('plan-verdict');
+  expect(verdicts[0].className).toContain('bg-warn-soft');
+  expect(verdicts[1].className).toContain('bg-loss-soft');
+});

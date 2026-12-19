@@ -58,9 +58,24 @@ export function Preview({
               className={item.status === 'break' ? 'text-loss font-semibold' : undefined}
             >
               {item.status === 'break' ? ruleOf(item.rule).broken : ruleOf(item.rule).name}:{' '}
-              {STATUS[item.status]}
+              {/* the answer in its colour: within in green, not known in amber */}
+              <span
+                className={
+                  item.status === 'ok'
+                    ? 'text-gain font-medium'
+                    : item.status === 'cannot_evaluate'
+                      ? 'text-open font-medium'
+                      : undefined
+                }
+              >
+                {STATUS[item.status]}
+              </span>
               {item.limit !== null && ` (limit ${item.limit}, this ${item.actual ?? '—'})`}
-              {item.missing.length > 0 && ` — missing ${item.missing.join('; ')}`}
+              {item.missing.length > 0 && (
+                <span className="text-muted-foreground">
+                  {` — missing ${item.missing.join('; ')}`}
+                </span>
+              )}
             </li>
           ))}
         </ul>

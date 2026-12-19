@@ -102,3 +102,12 @@ test('shows the history of an entry', async () => {
   expect(changes[0].textContent).toContain('status: WATCH → NOT YET');
   expect(changes[1].textContent).toContain('Added');
 });
+
+test('the watchlist is a table on a sheet, its row actions outlined', async () => {
+  server({ 'GET /api/watchlist': [200, [entry()]] });
+  render(<WatchlistPage />);
+  const row = await screen.findByTestId('watchlist-list-row');
+  expect(screen.getByRole('region', { name: 'Watched tickers' })).toBeTruthy();
+  for (const button of within(row).getAllByRole('button'))
+    expect(button.className).toContain('border');
+});
