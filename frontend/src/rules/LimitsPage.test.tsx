@@ -219,3 +219,23 @@ test('says when loading failed', async () => {
   render(<LimitsPage />);
   expect(await screen.findByTestId('limits-load-error')).toBeTruthy();
 });
+
+test('the limits are one table: a row per limit, the two tiers side by side, the active one marked', async () => {
+  server(reply());
+  render(<LimitsPage />);
+  const table = await screen.findByRole('table', { name: 'Limits by tier' });
+  const heads = within(table)
+    .getAllByRole('columnheader')
+    .map((h) => h.textContent);
+  expect(heads).toEqual(['Limit', 'Drawdown tier, active', 'Normal tier']);
+  const row = within(table).getByRole('row', { name: /Open positions/ });
+  expect(within(row).getByTestId('limits-drawdown-open-positions')).toBeTruthy();
+  expect(within(row).getByTestId('limits-normal-open-positions')).toBeTruthy();
+  // each box says which limit and which tier it is
+  expect(screen.getByLabelText('Open positions, Normal tier')).toBe(
+    box('limits-normal-open-positions'),
+  );
+  // the active tier follows the choice before it is saved
+  fireEvent.click(box('limits-active-normal'));
+  expect(within(table).getAllByRole('columnheader')[2].textContent).toBe('Normal tier, active');
+});
