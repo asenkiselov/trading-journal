@@ -42,8 +42,15 @@ function TradeCells({ row }: { row: WeekRow | MonthRow }) {
 
 const Box = ({ label, children }: { label: string; children: React.ReactNode }) => (
   // a wide table scrolls inside its box, so the page itself never does
-  <div className="overflow-x-auto rounded-md border" role="region" aria-label={label} tabIndex={0}>
-    <table className="w-full text-sm tabular-nums">{children}</table>
+  <div
+    className="bg-card overflow-x-auto rounded-md border"
+    role="region"
+    aria-label={label}
+    tabIndex={0}
+  >
+    <table className="w-full text-sm tabular-nums [&_td:not(:first-child)]:text-right [&_th:not(:first-child)]:text-right">
+      {children}
+    </table>
   </div>
 );
 
