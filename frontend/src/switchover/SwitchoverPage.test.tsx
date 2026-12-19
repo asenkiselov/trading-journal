@@ -142,3 +142,14 @@ test('asks for the workbook again when rows lack final dates, and when none is u
   render(<SwitchoverPage />);
   expect((await screen.findByTestId('switchover-no-upload')).textContent).toContain('Import');
 });
+
+test('the answer leads the screen: how many checks are ready, and what needs a look', async () => {
+  server({ 'GET /api/import/check': [200, check()] });
+  render(<SwitchoverPage />);
+  const headline = await screen.findByTestId('switchover-headline');
+  expect(headline.textContent).toBe('1 of 3 checks ready. 1 needs a look.');
+  expect(headline.className).toContain('text-3xl');
+  expect(screen.getByRole('region', { name: 'Month by month table' }).className).toContain(
+    'bg-card',
+  );
+});

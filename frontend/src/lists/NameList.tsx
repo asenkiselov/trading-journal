@@ -2,7 +2,6 @@ import { type FormEvent, useState } from 'react';
 import { request } from '@/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useSubmit } from '@/trades/useSubmit';
@@ -74,10 +73,10 @@ export function NameList({
       )}
       {!data && !loadError && <p data-testid={`${prefix}-list-loading`}>Loading…</p>}
       {data?.items.length === 0 && <p data-testid={`${prefix}-list-empty`}>{empty}</p>}
-      <ul className="space-y-2">
+      <ul className="bg-card divide-y rounded-md border empty:hidden">
         {data?.items.map((setup) => (
           <li key={setup.id} data-testid={`${prefix}-list-row`} data-id={setup.id}>
-            <Card className="flex flex-wrap items-center gap-2 p-3">
+            <div className="flex flex-wrap items-center gap-2 px-3 py-2">
               {renaming?.id === setup.id ? (
                 <form onSubmit={rename} className="flex flex-1 flex-wrap gap-2">
                   <Input
@@ -108,6 +107,8 @@ export function NameList({
                     {setup.retired && <Badge className="ml-2">Retired</Badge>}
                   </span>
                   <Button
+                    variant="secondary"
+                    className="px-2 py-1 text-xs"
                     data-testid={`${prefix}-rename`}
                     aria-label={`Rename ${setup.name}`}
                     onClick={() => setRenaming({ id: setup.id, name: setup.name })}
@@ -115,6 +116,8 @@ export function NameList({
                     Rename
                   </Button>
                   <Button
+                    variant="secondary"
+                    className="px-2 py-1 text-xs"
                     data-testid={`${prefix}-${setup.retired ? 'restore' : 'retire'}`}
                     aria-label={`${setup.retired ? 'Restore' : 'Retire'} ${setup.name}`}
                     disabled={sending}
@@ -125,6 +128,8 @@ export function NameList({
                     {setup.retired ? 'Restore' : 'Retire'}
                   </Button>
                   <Button
+                    variant="secondary"
+                    className="px-2 py-1 text-xs"
                     data-testid={`${prefix}-delete`}
                     aria-label={`Delete ${setup.name}`}
                     disabled={sending}
@@ -134,7 +139,7 @@ export function NameList({
                   </Button>
                 </>
               )}
-            </Card>
+            </div>
           </li>
         ))}
       </ul>

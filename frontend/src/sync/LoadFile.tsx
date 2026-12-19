@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { request } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { fileInput } from '@/lib/utils';
 import { useSubmit } from '@/trades/useSubmit';
 import { countsText } from './counts';
 import type { FileLoaded } from './types';
@@ -45,7 +46,7 @@ export function LoadFile({ onLoaded }: { onLoaded: () => void }) {
           type="file"
           accept=".xml,text/xml,application/xml"
           data-testid="sync-file-input"
-          className="block max-w-full"
+          className={fileInput}
           disabled={sending}
           onChange={(event) => {
             setFile(event.target.files?.[0] ?? null);

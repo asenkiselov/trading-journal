@@ -60,3 +60,12 @@ test('a setup in use cannot be deleted, and the message offers retiring', async 
   expect((await screen.findByTestId('setup-error')).textContent).toContain('Retire it instead');
   expect(screen.getByTestId('setup-list-row')).toBeTruthy();
 });
+
+test('the names sit as ruled rows on one sheet, their actions outlined', async () => {
+  server({ 'GET /api/setups': list([setup(), setup({ id: 's2', name: 'Base' })]) });
+  render(<SetupList />);
+  const rows = await screen.findAllByTestId('setup-list-row');
+  expect(rows[0].parentElement!.className).toContain('divide-y');
+  for (const id of ['setup-rename', 'setup-retire', 'setup-delete'])
+    expect(screen.getAllByTestId(id)[0].className).toContain('border');
+});
