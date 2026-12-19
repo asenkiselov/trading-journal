@@ -120,3 +120,33 @@ test('an address that is not a trade is not found, and dates are labelled Easter
     'Entered (US Eastern)',
   );
 });
+
+test('leads with the result: net, its share of the entry value and R', async () => {
+  open(trade({ net: '-96.00', netPercent: '-0.0183', r: '-0.48', result: 'loss' }));
+  const result = await screen.findByTestId('trade-detail-result');
+  expect(result.textContent).toContain('-96.00');
+  expect(result.textContent).toContain('-1.83%');
+  expect(result.textContent).toContain('-0.48 R');
+  // the figures sit in named groups, so each can be found by what it is about
+  const summary = screen.getByTestId('trade-detail-summary');
+  expect([...summary.querySelectorAll('h3')].map((h) => h.textContent)).toEqual([
+    'Dates',
+    'Size',
+    'Money',
+    'Risk',
+  ]);
+});
+
+test('an open trade says how much is still open instead of a result', async () => {
+  open(trade({ status: 'open', result: 'open', openQuantity: '40', exitDate: null }));
+  expect((await screen.findByTestId('trade-detail-result')).textContent).toContain(
+    '40 shares still open',
+  );
+});
+
+test('what needs review is a list of things to settle', async () => {
+  open(trade({ tranches: [tranche({ originalStop: null })] }));
+  const reasons = await screen.findByTestId('trade-review-reasons');
+  expect(reasons.querySelectorAll('li[data-testid="review-reason"]').length).toBe(2);
+  expect(reasons.textContent).toContain('2 things to settle');
+});

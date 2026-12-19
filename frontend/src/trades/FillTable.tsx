@@ -60,6 +60,8 @@ export function FillTable({ fills, actions }: { fills: FillView[]; actions?: Fil
               <Td>
                 <div className="flex gap-2">
                   <Button
+                    variant="secondary"
+                    className="px-2 py-1 text-xs"
                     data-testid="fill-correct"
                     aria-label={`Correct ${f.side} of ${f.quantity} at ${f.price}`}
                     disabled={actions.disabled}
@@ -69,6 +71,8 @@ export function FillTable({ fills, actions }: { fills: FillView[]; actions?: Fil
                   </Button>
                   {f.source === 'manual' && (
                     <Button
+                      variant="secondary"
+                      className="px-2 py-1 text-xs"
                       data-testid="fill-void"
                       aria-label={`Void ${f.side} of ${f.quantity} at ${f.price}`}
                       disabled={actions.disabled}

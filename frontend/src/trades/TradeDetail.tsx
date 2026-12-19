@@ -38,6 +38,35 @@ type Asking =
 const named = (f: FillView) =>
   `${f.side} of ${f.quantity} ${f.symbol} at ${money(f.price)}, ${easternTime(f.executedAt)},`;
 
+/** The trade's answer, set large: what it made or lost, or how much is still open. */
+function Result({ trade }: { trade: Trade }) {
+  if (trade.status === 'voided') return null;
+  const open = Number(trade.openQuantity) !== 0;
+  return (
+    <div
+      data-testid="trade-detail-result"
+      className="flex flex-wrap items-baseline gap-x-6 gap-y-1"
+    >
+      <p className="text-4xl font-bold tracking-tight">
+        <Amount value={trade.net} />
+      </p>
+      <p className="text-muted-foreground text-lg">
+        <Amount value={trade.netPercent} text={percent(trade.netPercent)} /> of the entry value
+      </p>
+      <p className="text-lg font-semibold">
+        {trade.r === null ? (
+          <span className="text-muted-foreground font-normal">No R yet</span>
+        ) : (
+          <Amount value={trade.r} text={`${trade.r} R`} />
+        )}
+      </p>
+      {open && (
+        <p className="text-open text-lg font-semibold">{trade.openQuantity} shares still open</p>
+      )}
+    </div>
+  );
+}
+
 export function TradeDetail({ id, queue = false }: { id: string; queue?: boolean }) {
   const [asking, setAsking] = useState<Asking>(null);
   const { data, error, missing, reload, set } = useLoad<Trade>(
@@ -75,22 +104,43 @@ export function TradeDetail({ id, queue = false }: { id: string; queue?: boolean
       <p data-testid="trade-detail-loading">Loading…</p>
     );
 
-  const figures: [string, ReactNode][] = [
-    ['Entered (US Eastern)', data.entryDate],
-    ['Exited (US Eastern)', shown(data.exitDate)],
-    ['Days held', shown(data.holdDays)],
-    ['Shares', data.quantity],
-    ['Still open', data.openQuantity],
-    ['Average entry', money(data.avgEntry)],
-    ['Average exit', money(data.avgExit)],
-    ['Cost', money(data.cost)],
-    ['Gross', money(data.gross)],
-    ['Fees', money(data.fees)],
-    ['Net', <Amount value={data.net} />],
-    ['Net on entry value', percent(data.netPercent)],
-    ['Initial risk', money(data.risk)],
-    ['R', shown(data.r)],
-    ['Gross on entry value', percent(data.pnlPercent)],
+  // every figure of the trade, in groups by what it is about
+  const groups: [string, [string, ReactNode][]][] = [
+    [
+      'Dates',
+      [
+        ['Entered (US Eastern)', data.entryDate],
+        ['Exited (US Eastern)', shown(data.exitDate)],
+        ['Days held', shown(data.holdDays)],
+      ],
+    ],
+    [
+      'Size',
+      [
+        ['Shares', data.quantity],
+        ['Still open', data.openQuantity],
+        ['Average entry', money(data.avgEntry)],
+        ['Average exit', money(data.avgExit)],
+        ['Cost', money(data.cost)],
+      ],
+    ],
+    [
+      'Money',
+      [
+        ['Gross', money(data.gross)],
+        ['Fees', money(data.fees)],
+        ['Net', <Amount value={data.net} />],
+        ['Net on entry value', percent(data.netPercent)],
+        ['Gross on entry value', percent(data.pnlPercent)],
+      ],
+    ],
+    [
+      'Risk',
+      [
+        ['Initial risk', money(data.risk)],
+        ['R', shown(data.r)],
+      ],
+    ],
   ];
 
   const editable = data.status !== 'voided';
@@ -127,28 +177,41 @@ export function TradeDetail({ id, queue = false }: { id: string; queue?: boolean
           {data.notes && <p className="whitespace-pre-wrap">Notes: {data.notes}</p>}
         </Card>
       )}
-      {data.needsReview && <ReviewReasons trade={data} />}
-      <Card className="p-4">
-        <dl
-          data-testid="trade-detail-summary"
-          className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm md:grid-cols-4"
-        >
-          {figures.map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
-      {data.status !== 'voided' && <CompleteTrade trade={data} stale={!!error} onSaved={set} />}
-      <TrancheTable trade={data} stale={stale} reload={reload} />
-      <TradeAgentEntries tradeId={data.id} onChanged={() => void reload()} />
-      <TradePlan tradeId={data.id} onChanged={() => void reload()} />
-      <ResearchPanel symbol={data.symbol} tradeId={data.id} />
-      <TradeChecks tradeId={data.id} />
-      <ReviewPanel trade={data} stale={stale} onSaved={set} />
-      <Screenshots trade={data} stale={stale} reload={reload} />
+      <Result trade={data} />
+      <div
+        data-testid="trade-detail-summary"
+        className="bg-card grid grid-cols-1 divide-y rounded-md border text-sm sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x"
+      >
+        {groups.map(([name, figures]) => (
+          <section key={name} aria-label={name} className="px-4 py-3">
+            <h3 className="text-muted-foreground mb-1.5 text-xs font-medium">{name}</h3>
+            <dl className="space-y-1">
+              {figures.map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-4">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="text-right font-medium">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </div>
+      {/* wide windows: the trade on the left; what was checked, planned and offered beside it */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
+        <div className="min-w-0 space-y-4">
+          {data.needsReview && <ReviewReasons trade={data} />}
+          {data.status !== 'voided' && <CompleteTrade trade={data} stale={!!error} onSaved={set} />}
+          <TrancheTable trade={data} stale={stale} reload={reload} />
+          <ReviewPanel trade={data} stale={stale} onSaved={set} />
+          <Screenshots trade={data} stale={stale} reload={reload} />
+          <ResearchPanel symbol={data.symbol} tradeId={data.id} />
+        </div>
+        <div className="min-w-0 space-y-4">
+          <TradeChecks tradeId={data.id} />
+          <TradePlan tradeId={data.id} onChanged={() => void reload()} />
+          <TradeAgentEntries tradeId={data.id} onChanged={() => void reload()} />
+        </div>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-semibold">Executions</h3>
         {editable && (
@@ -161,6 +224,7 @@ export function TradeDetail({ id, queue = false }: { id: string; queue?: boolean
               Add execution
             </Button>
             <Button
+              variant="secondary"
               data-testid="trade-void"
               disabled={stale}
               onClick={() => setAsking({ kind: 'void-trade' })}
