@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from 'react';
 import { Amount } from '@/Amount';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -65,11 +66,11 @@ const sample = (group: RGroup) => `${group.counted} of ${plural(group.of, 'trade
 
 function Figure({ label, value, note }: { label: string; value: ReactNode; note?: string }) {
   return (
-    <Card data-testid="statistics-figure" className="p-4">
+    <div data-testid="statistics-figure" className="border-r border-b px-4 py-3">
       <dt className="text-muted-foreground text-sm">{label}</dt>
-      <dd className="text-xl font-semibold">{value}</dd>
+      <dd className="text-xl font-semibold tracking-tight">{value}</dd>
       {note && <dd className="text-muted-foreground text-xs">{note}</dd>}
-    </Card>
+    </div>
   );
 }
 
@@ -77,7 +78,10 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="space-y-2">
       <h3 className="text-base font-semibold">{title}</h3>
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</dl>
+      {/* one ruled sheet: each cell rules its right and bottom edge; the outer edge is cut off */}
+      <div className="bg-card overflow-hidden rounded-md border">
+        <dl className="-mr-px -mb-px grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">{children}</dl>
+      </div>
     </section>
   );
 }
@@ -223,6 +227,29 @@ function SummaryView() {
       <Provisional state={data?.provisional} />
       {t && c && (
         <>
+          {c.closed > 0 && (
+            <div
+              data-testid="statistics-headline"
+              className="flex flex-wrap items-baseline gap-x-6 gap-y-1"
+            >
+              <p className="text-4xl font-bold tracking-tight">
+                <Amount value={t.net} />
+              </p>
+              <p className="text-muted-foreground text-lg">
+                net from {plural(c.closed, 'closed trade')}
+              </p>
+              <p className="text-lg">
+                <span className="font-semibold">
+                  {t.winRate === null ? NA : percent(t.winRate)}
+                </span>{' '}
+                <span className="text-muted-foreground">win rate</span>
+              </p>
+              <p className="text-lg">
+                <span className="font-semibold">{cash(t.expectancy)}</span>{' '}
+                <span className="text-muted-foreground">expectancy</span>
+              </p>
+            </div>
+          )}
           {c.closed === 0 && (
             <p data-testid="statistics-empty" className="text-muted-foreground">
               No closed trades for these filters.
@@ -327,14 +354,20 @@ export function StatisticsPage() {
       <h2 id="statistics-heading" className="text-2xl font-semibold tracking-tight">
         Statistics
       </h2>
-      <div role="group" aria-label="View" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="View" className="flex flex-wrap gap-x-1 border-b">
         {(Object.keys(VIEWS) as View[]).map((name) => (
           <Button
             key={name}
             type="button"
             data-testid={`statistics-view-${name}`}
+            variant="quiet"
             aria-pressed={view === name}
-            className={view === name ? '' : 'bg-transparent text-foreground border'}
+            className={cn(
+              '-mb-px rounded-none border-b-2 px-3 py-2 hover:no-underline',
+              view === name
+                ? 'border-accent font-semibold'
+                : 'text-muted-foreground hover:text-foreground border-transparent',
+            )}
             onClick={() => setView(name)}
           >
             {VIEWS[name]}

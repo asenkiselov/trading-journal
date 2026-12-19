@@ -210,3 +210,22 @@ test('a range that ends before it starts is named and not sent', async () => {
     ),
   );
 });
+
+test('leads with the net result of the closed trades, with win rate and expectancy beside it', async () => {
+  server({ 'GET /api/statistics': [200, answer()], [SETUPS]: [200, { items: [setup()] }] });
+  render(<StatisticsPage />);
+  const headline = await screen.findByTestId('statistics-headline');
+  const t = answer().trades;
+  expect(headline.textContent).toContain(`net from ${t.counts.closed} closed trades`);
+  expect(headline.textContent).toContain('win rate');
+  expect(headline.textContent).toContain('expectancy');
+});
+
+test('the view switch marks the open view with an ink rule', async () => {
+  server({ 'GET /api/statistics': [200, answer()], [SETUPS]: [200, { items: [setup()] }] });
+  render(<StatisticsPage />);
+  const summary = screen.getByTestId('statistics-view-summary');
+  expect(summary.getAttribute('aria-pressed')).toBe('true');
+  expect(summary.className).toContain('border-accent');
+  expect(screen.getByTestId('statistics-view-weekly').className).not.toContain('border-accent');
+});

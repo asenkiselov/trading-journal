@@ -41,12 +41,12 @@ export function GroupTable({
       </h3>
       {children}
       <div
-        className="overflow-x-auto rounded-md border"
+        className="bg-card overflow-x-auto rounded-md border"
         role="region"
         aria-label={`${title} table`}
         tabIndex={0}
       >
-        <table className="w-full text-sm tabular-nums">
+        <table className="w-full text-sm tabular-nums [&_td:not(:first-child)]:text-right [&_th:not(:first-child)]:text-right">
           <caption className="sr-only">{title}</caption>
           <thead>
             <tr className="text-muted-foreground border-b text-left">

@@ -167,12 +167,12 @@ function AgainstSp({ account }: { account: EquityAccount }) {
 function Points({ account }: { account: EquityAccount }) {
   return (
     <div
-      className="max-h-64 overflow-auto rounded-md border"
+      className="bg-card max-h-64 overflow-auto rounded-md border"
       tabIndex={0}
       role="region"
       aria-label={`Daily values of ${nameOf(account)}`}
     >
-      <table className="w-full text-sm tabular-nums">
+      <table className="w-full text-sm tabular-nums [&_td:not(:first-child)]:text-right [&_th:not(:first-child)]:text-right">
         <caption className="sr-only">Daily values of {nameOf(account)}</caption>
         <thead>
           <tr className="text-muted-foreground border-b text-left">

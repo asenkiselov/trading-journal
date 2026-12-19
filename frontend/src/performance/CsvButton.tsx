@@ -21,6 +21,7 @@ export function CsvButton({
 }) {
   return (
     <Button
+      variant="secondary"
       type="button"
       data-testid={testId}
       data-id={id}
