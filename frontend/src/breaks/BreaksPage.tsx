@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Tab, Tabs } from '@/components/ui/tabs';
 import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import { easternTime } from '@/easternTime';
 import { tradeHref } from '@/routes';
 import { BreakRow } from './BreakRow';
@@ -10,7 +11,7 @@ import { useBreaks } from './useBreaks';
 
 const ORDER = Object.keys(STATES) as BreakState[];
 const EMPTY: Record<BreakState, string> = {
-  unexplained: 'No break waits for a reason.',
+  unexplained: 'Every break so far has a reason or was cleared.',
   explained: 'No explained breaks.',
   cleared: 'No break was cleared by a correction.',
   retrospective: 'No breaks from before your first limits.',
@@ -36,23 +37,23 @@ export function BreaksPage() {
       {!data && !error && <p data-testid="breaks-loading">Loading…</p>}
       {data && (
         <>
+          <Headline waiting={data.counts.unexplained} />
           <Checked data={data} />
-          <div role="group" aria-label="Show" className="flex flex-wrap gap-2">
+          <Tabs aria-label="Show">
             {ORDER.map((name) => (
-              <Button
+              <Tab
                 key={name}
                 data-testid={`breaks-filter-${name}`}
-                aria-pressed={state === name}
-                className="aria-pressed:border-accent aria-pressed:font-semibold"
+                selected={state === name}
                 onClick={() => {
                   setState(name);
                   setDone(false);
                 }}
               >
                 {STATES[name]} ({data.counts[name]})
-              </Button>
+              </Tab>
             ))}
-          </div>
+          </Tabs>
           <p role="status" data-testid="breaks-done" className="text-sm">
             {done && 'The reason is saved.'}
           </p>
@@ -64,6 +65,20 @@ export function BreaksPage() {
         </>
       )}
     </section>
+  );
+}
+
+/** The screen's one large line: how many breaks still wait for a reason. */
+function Headline({ waiting }: { waiting: number }) {
+  return (
+    <p
+      data-testid="breaks-headline"
+      className={cn('text-2xl font-bold tracking-tight sm:text-3xl', waiting > 0 && 'text-loss')}
+    >
+      {waiting === 0
+        ? 'No break waits for a reason.'
+        : `${waiting} ${waiting === 1 ? 'break waits' : 'breaks wait'} for a reason.`}
+    </p>
   );
 }
 

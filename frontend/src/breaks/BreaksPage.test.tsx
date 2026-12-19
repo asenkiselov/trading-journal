@@ -187,3 +187,19 @@ test('the plan rules have plain names', () => {
   expect(ruleOf('planTooSoon').broken).toBe('Entered less than 24 hours after the plan');
   expect(figureNames('planTooSoon')).toEqual(['Wait at least', 'Waited']);
 });
+
+test('leads with how many breaks wait for a reason', async () => {
+  server({ 'GET /api/breaks': list([broken(), broken({ id: 'b2' })]) });
+  render(<BreaksPage />);
+  const headline = await screen.findByTestId('breaks-headline');
+  expect(headline.textContent).toBe('2 breaks wait for a reason.');
+  expect(headline.className).toContain('text-loss');
+});
+
+test('with none waiting, the headline says so calmly', async () => {
+  server({ 'GET /api/breaks': list([broken({ state: 'explained', reason: 'why' })]) });
+  render(<BreaksPage />);
+  const headline = await screen.findByTestId('breaks-headline');
+  expect(headline.textContent).toBe('No break waits for a reason.');
+  expect(headline.className).not.toContain('text-loss');
+});

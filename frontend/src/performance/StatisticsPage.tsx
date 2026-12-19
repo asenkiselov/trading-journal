@@ -3,7 +3,7 @@
 import { type ReactNode, useState } from 'react';
 import { Amount } from '@/Amount';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { Tab, Tabs } from '@/components/ui/tabs';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -354,26 +354,18 @@ export function StatisticsPage() {
       <h2 id="statistics-heading" className="text-2xl font-semibold tracking-tight">
         Statistics
       </h2>
-      <div role="group" aria-label="View" className="flex flex-wrap gap-x-1 border-b">
+      <Tabs aria-label="View">
         {(Object.keys(VIEWS) as View[]).map((name) => (
-          <Button
+          <Tab
             key={name}
-            type="button"
             data-testid={`statistics-view-${name}`}
-            variant="quiet"
-            aria-pressed={view === name}
-            className={cn(
-              '-mb-px rounded-none border-b-2 px-3 py-2 hover:no-underline',
-              view === name
-                ? 'border-accent font-semibold'
-                : 'text-muted-foreground hover:text-foreground border-transparent',
-            )}
+            selected={view === name}
             onClick={() => setView(name)}
           >
             {VIEWS[name]}
-          </Button>
+          </Tab>
         ))}
-      </div>
+      </Tabs>
       {view === 'summary' && <SummaryView />}
       {(view === 'weekly' || view === 'monthly') && <PeriodsView key={view} kind={view} />}
       {view === 'equity' && <EquityView />}

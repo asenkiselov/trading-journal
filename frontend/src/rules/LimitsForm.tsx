@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { easternTime } from '@/easternTime';
 import { useSubmit } from '@/trades/useSubmit';
 import { read, TIER_NAMES, TIERS, typedFrom } from './fields';
-import { TierForm } from './TierForm';
+import { LimitsTable } from './LimitsTable';
 import type { RulesState, SavedLimits, TierName } from './types';
 
 /** Both tiers and the switch between them, saved together. */
@@ -64,20 +64,15 @@ export function LimitsForm({
           </label>
         ))}
       </fieldset>
-      <div className="grid gap-3 md:grid-cols-2">
-        {TIER_NAMES.map((tier) => (
-          <TierForm
-            key={tier}
-            tier={tier}
-            values={typed[tier]}
-            fieldErrors={fieldErrors}
-            onChange={(field, value) => {
-              setDone(false);
-              setTyped((now) => ({ ...now, [tier]: { ...now[tier], [field]: value } }));
-            }}
-          />
-        ))}
-      </div>
+      <LimitsTable
+        typed={typed}
+        active={active}
+        fieldErrors={fieldErrors}
+        onChange={(tier, field, value) => {
+          setDone(false);
+          setTyped((now) => ({ ...now, [tier]: { ...now[tier], [field]: value } }));
+        }}
+      />
       {error && (
         <p role="alert" data-testid="limits-error" className="text-destructive">
           {error}
